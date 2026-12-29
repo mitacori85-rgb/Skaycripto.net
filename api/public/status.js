@@ -45,7 +45,14 @@ async function connect(){
     $("wallet").textContent=address.slice(0,8)+"…"+address.slice(-6);
     say("Confirma en MetaMask la firma del mensaje SIWE de acceso.");
     const challenge=await call("/v1/siwe/challenge",{address});
-    if(challenge.chain_id!==11155111 || typeof challenge.message!=="string" || !challenge.message.startsWith(location.host+" wants you to sign in with your Ethereum account:"))throw new Error("Dominio o red del desafío no coincide.");
+    if(challenge.chain_id!==11155111 ||
+       typeof challenge.message!=="string" ||
+       !challenge.message.includes("\n"+address+"\n") ||
+       !challenge.message.includes("\nChain ID: 11155111\n") ||
+       !challenge.message.includes("Nonce: ") ||
+       !/^Nonce: [a-f0-9]{32}$/m.test(challenge.message)){
+      throw new Error("Red o contenido del desafío no coincide.");
+    }
     const hex="0x"+Array.from(new TextEncoder().encode(challenge.message),b=>b.toString(16).padStart(2,"0")).join("");
     const signature=await provider.request({method:"personal_sign",params:[hex,address]});
     const current=await provider.request({method:"eth_accounts"});
