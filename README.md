@@ -1,4 +1,4 @@
-# Casino Sky Buterin
+5fd4fb5220a8c70c3eab23d7b5561e3b06d49255# Casino Sky Buterin
 
 Prototipo de casino con hábitos, tokens SKY de prueba, tragamonedas cripto de 6 rodillos, Ethereum electrificado, ruleta, blackjack, dados y Arena SKY-BOT.
 
