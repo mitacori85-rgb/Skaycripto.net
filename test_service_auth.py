@@ -2,6 +2,7 @@
 import os
 import secrets
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -17,7 +18,9 @@ def collections():
 class ServiceAuthTests(unittest.TestCase):
     def setUp(self):
         self.token="sky_beta_"+secrets.token_urlsafe(32)
-        self.env=patch.dict(os.environ, {"SKAYCRIPTO_API_TOKEN":self.token})
+        self.deadline=(datetime.now(timezone.utc)+timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.env=patch.dict(os.environ, {"SKAYCRIPTO_API_TOKEN":self.token,
+                                         "SKAYCRIPTO_API_TOKEN_EXPIRES_AT":self.deadline})
         self.env.start()
         self.addCleanup(self.env.stop)
         app=FastAPI()
@@ -53,6 +56,26 @@ class ServiceAuthTests(unittest.TestCase):
             self.assertEqual(self.client.request(method,"/v1/service/wallet",headers=self.headers).status_code,405)
         self.assertEqual(self.client.post("/v1/service/send",headers=self.headers).status_code,404)
         self.assertFalse(self.client.get("/v1/service/status",headers=self.headers).json()["wallet_identity_verified"])
+
+    def test_expired_token_denied(self):
+        deadline=(datetime.now(timezone.utc)-timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with patch.dict(os.environ, {"SKAYCRIPTO_API_TOKEN_EXPIRES_AT":deadline}):
+            response=self.client.get("/v1/service/status",headers=self.headers)
+            self.assertEqual(response.status_code,401)
+            self.assertEqual(response.headers["WWW-Authenticate"],"Bearer")
+
+    def test_missing_or_malformed_expiry_denied(self):
+        for value in ("", "not-a-date", "2099-02-30T00:00:00Z", "2099-01-01T00:00:00"):
+            with patch.dict(os.environ, {"SKAYCRIPTO_API_TOKEN_EXPIRES_AT":value}):
+                self.assertEqual(self.client.get("/v1/service/status",headers=self.headers).status_code,401)
+
+    def test_rotation_revokes_old_token(self):
+        new="sky_beta_"+secrets.token_urlsafe(32)
+        with patch.dict(os.environ, {"SKAYCRIPTO_API_TOKEN":new}):
+            self.assertEqual(self.client.get("/v1/service/status",headers=self.headers).status_code,401)
+            response=self.client.get("/v1/service/status",headers={"Authorization":"Bearer "+new})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.json()["expires_at"],self.deadline)
 
     def test_swagger(self):
         schema=self.client.get("/openapi.json").json()
