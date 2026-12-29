@@ -13,7 +13,7 @@ from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejecte
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.0-beta"
+app.version = "0.6.1-beta"
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.

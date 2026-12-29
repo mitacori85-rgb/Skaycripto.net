@@ -1,4 +1,4 @@
-# Skaycripto Beta 0.6 — laboratorio de Sepolia
+# Skaycripto Beta 0.6.1 — laboratorio de Sepolia
 
 Rama de despliegue: `beta-launch`. `Dockerfile.beta` ejecuta `beta:app` con un trabajador; el código anterior en `api/` se conserva como laboratorio separado. Todo el portal es de pruebas y no realiza operaciones financieras reales.
 
@@ -21,7 +21,7 @@ Rama de despliegue: `beta-launch`. `Dockerfile.beta` ejecuta `beta:app` con un t
 
 Las consultas solo se realizan contra Sepolia (11155111). El módulo de lecturas valida la cadena, limita métodos JSON-RPC a una lista de lectura, restringe el tamaño de respuesta, tiempos de espera, concurrencia y tasa global (30 consultas/minuto por proceso). Nunca acepta RPC arbitrario, semilla, clave privada, órdenes, fondos ni transacciones. Los saldos grandes se devuelven como cadenas para conservar la precisión. El código detectado puede pertenecer a distintas clases de cuentas y no implica que sea seguro.
 
-El origen SIWE se comprueba con una lista fija del servidor, no con Host. La URL Railway es el origen principal del despliegue existente; api.skaycripto.net se permite explícitamente cuando la URL principal es la de staging. El CNAME y TXT del dominio personalizado deben completarse en el proveedor DNS antes de utilizarlo con HTTPS. La firma se mantiene separada de Quantum Shield.
+El origen SIWE se comprueba con una lista fija del servidor, no con Host. El par de URL Railway y api.skaycripto.net se permite explícitamente cuando Railway configura cualquiera de las dos como URL principal; cualquier otro despliegue acepta exclusivamente su origen configurado. El CNAME y TXT del dominio personalizado deben completarse en el proveedor DNS antes de utilizarlo con HTTPS. La firma se mantiene separada de Quantum Shield.
 
 ## Pruebas locales reproducibles
 

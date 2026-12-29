@@ -121,8 +121,15 @@ class Web3Tests(unittest.TestCase):
                 with self.assertRaises(HTTPException):
                     await web3.rpc(client,"eth_chainId",[])
         asyncio.run(run())
+    def test_configured_domain_symmetry(self):
+        railway="https://skaycripto-api-staging.up.railway.app"
+        custom="https://api.skaycripto.net"
+        self.assertEqual(auth.allowed_origins_for(railway),{railway,custom})
+        self.assertEqual(auth.allowed_origins_for(custom),{railway,custom})
+        self.assertEqual(auth.allowed_origins_for("https://another.example"),{"https://another.example"})
+
     def test_origin_allowlist(self):
-        with patch.object(auth,"ALLOWED_ORIGINS",{auth.ORIGIN,"https://api.skaycripto.net"}):
+        with patch.object(auth,"ALLOWED_ORIGINS",set(auth.STAGING_ORIGINS)), patch.object(auth,"DEFAULT_ORIGIN","https://skaycripto-api-staging.up.railway.app"):
             self.assertEqual(self.client.post("/auth/nonce",json={"address":self.wallet.address},headers={"Origin":"https://evil.example"}).status_code,403)
             c=self.client.post("/auth/nonce",json={"address":self.wallet.address},headers={"Origin":"https://api.skaycripto.net"}).json()
             self.assertTrue(c["message"].startswith("https://api.skaycripto.net wants"))
@@ -130,6 +137,7 @@ class Web3Tests(unittest.TestCase):
             p={"nonce":c["nonce"],"message":c["message"],"signature":sig}
             self.assertEqual(self.client.post("/auth/verify",json=p).status_code,401)
             self.assertEqual(self.client.post("/auth/verify",json=p,headers={"Origin":"https://api.skaycripto.net"}).status_code,200)
+            self.auth("https://skaycripto-api-staging.up.railway.app")
 
 if __name__=="__main__":
     unittest.main()

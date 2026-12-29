@@ -30,12 +30,21 @@ if (origin.scheme not in ("https", "http") or not origin.hostname or origin.user
     raise RuntimeError("Invalid PUBLIC_ORIGIN")
 # The platform domain stays canonical. The known custom domain is explicitly
 # allowlisted only for this existing staging service; never trust arbitrary Host.
-ALLOWED_ORIGINS = {ORIGIN}
-if ORIGIN == "https://skaycripto-api-staging.up.railway.app":
-    ALLOWED_ORIGINS.add("https://api.skaycripto.net")
+STAGING_ORIGINS = frozenset({
+    "https://skaycripto-api-staging.up.railway.app",
+    "https://api.skaycripto.net",
+})
+
+def allowed_origins_for(configured_origin):
+    # Railway can expose either service domain as RAILWAY_PUBLIC_DOMAIN.
+    return set(STAGING_ORIGINS) if configured_origin in STAGING_ORIGINS else {configured_origin}
+
+ALLOWED_ORIGINS = allowed_origins_for(ORIGIN)
+DEFAULT_ORIGIN = ("https://skaycripto-api-staging.up.railway.app"
+                  if ORIGIN in STAGING_ORIGINS and not os.getenv("PUBLIC_ORIGIN") else ORIGIN)
 
 def request_origin(request):
-    candidate = request.headers.get("origin", ORIGIN)
+    candidate = request.headers.get("origin", DEFAULT_ORIGIN)
     if candidate not in ALLOWED_ORIGINS:
         raise HTTPException(403, "Origen de acceso no autorizado")
     return candidate
