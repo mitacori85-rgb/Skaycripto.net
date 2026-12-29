@@ -13,14 +13,14 @@ from app import app, root, sepolia_status
 import web3_read  # registers read-only Sepolia routes on the reused app
 from etherscan_mcp import router as etherscan_router
 from beta_personal import router as personal_router, configured_owner
-from service_auth import service_router
+from service_auth import service_router, token_active
 from workers_ai import router as workers_ai_router
 from claude_gateway import router as claude_router
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.8-beta"
+app.version = "0.6.9-beta"
 app.include_router(etherscan_router)
 app.include_router(personal_router)
 app.include_router(workers_ai_router)
@@ -204,9 +204,15 @@ app.include_router(service_router(cached_status, service_wallet, collections))
 @app.on_event("startup")
 async def service_bearer_startup_check():
     token = os.getenv("SKAYCRIPTO_API_TOKEN", "")
-    if not token:
-        if os.getenv("RAILWAY_ENVIRONMENT_NAME") == "staging":
-            raise RuntimeError("Service Bearer credential missing")
+    if not token or not token_active():
+        # Expiry disables private service routes without taking down public health/Sepolia.
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://internal") as client:
+            response = await client.get("/v1/service/status",
+                                        headers={"Authorization": "Bearer " + token})
+            if response.status_code != 401:
+                raise RuntimeError("Inactive service credential accepted")
+        print("SKAY_BEARER INACTIVE: credential missing, expired or improperly configured; private routes denied", flush=True)
         return
     # In-process HTTP checks, no upstream calls and no credential output.
     try:
@@ -226,4 +232,4 @@ async def service_bearer_startup_check():
                 raise RuntimeError("Service Bearer startup check failed")
     except Exception:
         raise RuntimeError("Service Bearer startup check failed") from None
-    print("SKAY_BEARER PASS: correct credential accepted; missing/invalid rejected; writes and SIWE denied; collections simulated", flush=True)
+    print("SKAY_BEARER PASS: correct credential accepted; missing/invalid rejected; writes and SIWE denied; collections simulated; expiration enforced", flush=True)
