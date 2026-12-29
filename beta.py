@@ -10,12 +10,14 @@ from fastapi.exceptions import RequestValidationError
 from app import app, root, sepolia_status
 import web3_read  # registers read-only Sepolia routes on the reused app
 from etherscan_mcp import router as etherscan_router
+from beta_personal import router as personal_router
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.6-beta"
+app.version = "0.6.7-beta"
 app.include_router(etherscan_router)
+app.include_router(personal_router)
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
