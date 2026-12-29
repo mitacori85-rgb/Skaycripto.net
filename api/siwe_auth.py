@@ -104,3 +104,16 @@ def install_siwe(app: FastAPI, origin: str, gate):
         if not entry:
             raise HTTPException(401,"Invalid or expired session")
         return {"authenticated":True,"address":entry[0],"chain_id":11155111,"scope":"staging sign-in only"}
+
+    @app.post("/v1/siwe/logout")
+    def logout(authorization: str | None = Header(default=None)):
+        gate.check()
+        if not authorization or not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}", authorization):
+            raise HTTPException(401,"Bearer token required")
+        digest = hashlib.sha256(authorization[7:].encode()).hexdigest()
+        with lock:
+            prune(int(time.time()))
+            entry=sessions.pop(digest,None)
+        if not entry:
+            raise HTTPException(401,"Invalid or expired session")
+        return {"authenticated":False}

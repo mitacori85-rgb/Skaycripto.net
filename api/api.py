@@ -22,7 +22,7 @@ from typing import Annotated
 from shield import Transfer, Rejected
 
 ROOT=Path(__file__).resolve().parent
-VERSION="0.4.0"
+VERSION="0.4.1"
 HEADER=APIKeyHeader(name="X-API-Key",auto_error=False)
 TEST_CHAINS={1337,31337,11155111}
 MAX_BODY=20000
@@ -174,6 +174,38 @@ def create_app(config_path=None,rpc=None,rate_limit=120):
     from siwe_auth import install_siwe
     install_siwe(app, os.getenv("SKAY_SIWE_ORIGIN", "https://skaycripto-api-staging.up.railway.app"), RateGate(60))
     app.add_middleware(RequestGuard)
+    # Safe public status: only chain ID and latest block; do not disclose
+    # configured wallet, API key hash, RPC URL or private configuration.
+    status_lock=Lock()
+    status_cache={"until":0.0,"data":None}
+    @app.get("/v1/public/status")
+    def public_status():
+        with status_lock:
+            now=time.monotonic()
+            if now < status_cache["until"]:
+                return status_cache["data"]
+            result={"api":"online","mode":"test","version":VERSION,"network":"Ethereum Sepolia",
+                    "chain_id":11155111,"connected":False,"block_number":None,
+                    "checked_at":int(time.time()),"read_only":True,
+                    "siwe":"eip-4361-eoa","quantum_shield":"experimental-off-chain"}
+            if rpc is not None and chain==11155111:
+                try:
+                    rpc.validate_chain(chain)
+                    result["block_number"]=rpc.quantity(rpc.call("eth_blockNumber",[]))
+                    result["connected"]=True
+                except HTTPException:
+                    pass
+            result["checked_at"]=int(time.time())
+            status_cache.update(until=time.monotonic()+30,data=result)
+            return result
+
+    @app.get("/",include_in_schema=False)
+    def public_dashboard():
+        return FileResponse(ROOT/"public/index.html",headers={"Content-Security-Policy":"default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+    @app.get("/public/status.js",include_in_schema=False)
+    def public_dashboard_js(): return FileResponse(ROOT/"public/status.js",media_type="application/javascript")
+    @app.get("/public/status.css",include_in_schema=False)
+    def public_dashboard_css(): return FileResponse(ROOT/"public/status.css",media_type="text/css")
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request,exc):

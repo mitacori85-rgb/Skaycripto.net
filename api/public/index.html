@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skaycripto Lab | Estado y MetaMask</title><link rel="stylesheet" href="/public/status.css"><script defer src="/public/status.js"></script></head>
+<body>
+<header><div class="brand"><span class="brandmark" aria-hidden="true">S</span><div><strong>SKAYCRIPTO</strong><small>LAB / STAGING</small></div></div><span class="test">ENTORNO DE PRUEBAS</span></header>
+<main>
+  <section class="intro"><p class="eyebrow">INFRAESTRUCTURA WEB3</p><h1>Estado de la red</h1><p>Conexión de solo lectura a Ethereum Sepolia y autenticación con MetaMask.</p></section>
+  <section class="grid" aria-label="Estado del servicio">
+    <article class="metric"><span>Servidor API</span><strong id="api">Consultando…</strong><small id="version">FastAPI</small></article>
+    <article class="metric"><span>Ethereum Sepolia</span><strong id="network">Consultando…</strong><small>Chain ID 11155111</small></article>
+    <article class="metric"><span>Último bloque consultado</span><strong id="block">—</strong><small id="checked">Sin consulta</small></article>
+  </section>
+  <div class="refresh"><button id="refresh" type="button" class="secondary">Actualizar estado</button><span>Actualización máxima cada 30 segundos</span></div>
+  <section class="grid two">
+    <article class="panel">
+      <p class="eyebrow">AUTENTICACIÓN SIWE</p><h2>Conecta tu MetaMask</h2>
+      <p>Accede con la firma de un mensaje de inicio de sesión. No se enviarán fondos ni se solicitará una aprobación de contrato.</p>
+      <div class="wallet-row"><span>Wallet</span><strong id="wallet">Sin conectar</strong></div>
+      <div class="wallet-row"><span>Sesión</span><strong id="session">No autenticada</strong></div>
+      <button id="connect" type="button">Conectar e iniciar sesión</button><button id="logout" type="button" class="secondary" hidden>Cerrar sesión</button>
+      <p id="wallet-message" class="message" role="status" aria-live="polite">Usa la extensión MetaMask o abre esta página en su navegador móvil y selecciona Sepolia.</p>
+    </article>
+    <article class="panel">
+      <p class="eyebrow">SEGURIDAD EXPERIMENTAL</p><h2>Quantum Shield</h2>
+      <div class="security"><span>ECDSA secp256k1</span><span>Firma clásica</span></div>
+      <div class="security"><span>ML-DSA-65</span><span>Firma poscuántica</span></div>
+      <p>Verificación híbrida de laboratorio fuera de la blockchain. No ofrece custodia ni protección certificada de Ethereum. SIWE solo prueba el control de una cuenta Ethereum.</p>
+      <a href="https://github.com/mitacori85-rgb/Skaycripto.net/tree/main/api">Consultar código y pruebas</a>
+    </article>
+  </section>
+  <footer>Skaycripto Lab · Sin dinero real · No compartas tu frase de recuperación.</footer>
+</main>
+</body></html>

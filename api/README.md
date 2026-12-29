@@ -40,3 +40,13 @@ la clave API de los endpoints de laboratorio. ML-DSA-65 sigue siendo
 una verificación experimental fuera de cadena e independiente de SIWE.
 
 Pruebas: cd api && python -m unittest test_api test_siwe -q.
+
+## Panel público (v0.4.1)
+GET / muestra el estado de la API y conexión de solo lectura a Sepolia.
+GET /v1/public/status incluye exclusivamente datos públicos (bloque,
+chain ID, disponibilidad y versión), con una caché de 30 segundos.
+El botón MetaMask solicita la cuenta, exige Sepolia, solicita firma
+SIWE mediante personal_sign y verifica una sesión Bearer.
+El token se conserva exclusivamente en memoria del navegador.
+POST /v1/siwe/logout revoca la sesión. Un cambio de cuenta o red cierra
+el acceso. No se cambia automáticamente la red, no se firman transacciones.
