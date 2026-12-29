@@ -4,20 +4,28 @@
 <body>
 <header><div class="brand"><span class="brandmark" aria-hidden="true">S</span><div><strong>SKAYCRIPTO</strong><small>LAB / STAGING</small></div></div><span class="test">PRUEBAS</span></header>
 <main>
-  <section class="intro"><h1>Mis tokens personales</h1><p>Ethereum Sepolia. Sin dinero real. <a href="/">Volver al panel</a></p></section>
+  <section class="intro"><h1>Mis activos de prueba</h1><p>Ethereum Sepolia. Sin dinero real. <a href="/">Volver al panel</a></p></section>
   <section class="grid two">
     <article class="panel">
       <h2>SKY · ERC-20</h2>
       <div class="wallet-row"><span>Suministro fijo</span><strong>1,000,000 SKY</strong></div>
       <div class="wallet-row"><span>Red</span><strong>Sepolia · 11155111</strong></div>
       <div class="wallet-row"><span>Cuenta receptora</span><strong id="recipient">Sin seleccionar</strong></div>
-      <p>Contrato de prueba no auditado, sin emisión adicional. La creación entrega todos los SKY a la cuenta mostrada. Requiere ETH de prueba para gas. No tiene valor monetario ni protección poscuántica nativa.</p>
+      <p>Contrato ERC-20 de prueba no auditado, sin emisión adicional. La creación entrega todos los SKY a la cuenta mostrada. Requiere ETH de prueba para gas. No tiene valor monetario ni protección poscuántica nativa.</p>
       <button id="check-wallet" type="button">Seleccionar MetaMask</button>
-      <button id="deploy-sky" type="button" class="secondary" disabled>Crear contrato en Sepolia</button>
+      <button id="deploy-sky" type="button" class="secondary" disabled>Crear SKY en Sepolia</button>
+      <button id="deploy-genesis" type="button" class="secondary" disabled>Crear NFT Génesis en Sepolia</button>
       <p id="deploy-msg" class="message" role="status" aria-live="polite">Sin transacción iniciada.</p>
       <p><a id="tx-link" hidden target="_blank" rel="noopener noreferrer">Ver transacción en Sepolia</a></p>
-      <p id="contract-info" hidden>Contrato: <strong id="contract-address"></strong></p>
+      <p id="contract-info" hidden><span id="contract-label">Contrato</span>: <strong id="contract-address"></strong></p>
       <a href="https://github.com/mitacori85-rgb/Skaycripto.net/tree/main/token-tools/contracts">Código del contrato</a>
+    </article>
+    <article class="panel">
+      <h2>Skaycripto Génesis #001 · ERC-721</h2>
+      <img src="/public/genesis.svg" alt="Escudo digital Skaycripto Genesis 001" width="288" height="288">
+      <div class="wallet-row"><span>Edición por contrato</span><strong>1 de 1 · ID 1</strong></div>
+      <div class="wallet-row"><span>Símbolo</span><strong>SKAYNFT</strong></div>
+      <p>Arte y metadatos integrados en Ethereum. Cada despliegue genera un contrato independiente; no es una edición global única. Solo Sepolia. Usa la cuenta receptora y el botón de creación del panel SKY. No tiene valor monetario ni protección cuántica nativa.</p>
     </article>
     <article class="panel">
       <h2>Token personal de FastAPI</h2>

@@ -226,6 +226,11 @@ def create_app(config_path=None,rpc=None,rate_limit=120):
     @app.get("/public/sky-artifact.json",include_in_schema=False)
     def sky_artifact(): return FileResponse(ROOT/"public/sky-artifact.json",media_type="application/json")
 
+    @app.get("/public/genesis-artifact.json",include_in_schema=False)
+    def genesis_artifact(): return FileResponse(ROOT/"public/genesis-artifact.json",media_type="application/json")
+    @app.get("/public/genesis.svg",include_in_schema=False)
+    def genesis_art(): return FileResponse(ROOT/"public/genesis.svg",media_type="image/svg+xml",headers={"Content-Security-Policy":"default-src 'none'; style-src 'none'; sandbox"})
+
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request,exc):
         return JSONResponse({"detail":"Campos o formato de solicitud inválidos"},status_code=422)

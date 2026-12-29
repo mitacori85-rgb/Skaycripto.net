@@ -14,7 +14,7 @@ No envíes ETH reales. Las pruebas locales no crean un contrato público.
 Código: token-tools/contracts/SKYTest.sol. Para reproducir pruebas:
 ```sh
 cd token-tools
-npm install
+npm ci
 npm run compile
 npm test
 ```
@@ -50,3 +50,18 @@ y revisión de seguridad.
 
 Referencias: https://eips.ethereum.org/EIPS/eip-20 y
 https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+
+## 5. NFT Skaycripto Genesis #001 (ERC-721)
+Símbolo SKAYNFT, token ID 1. Cada despliegue crea exactamente un NFT
+asignado a la cuenta receptora; otros despliegues pueden crear versiones
+independientes. No hay funciones públicas de mint, burn ni modificación
+de metadatos. El SVG original y el JSON se devuelven mediante
+`tokenURI(1)` como datos Base64, sin alojamiento externo. La ilustración
+se puede consultar en `/public/genesis.svg`. Quantum Shield es una
+inspiración visual, no una propiedad criptográfica del NFT.
+Los dos contratos usan OpenZeppelin Contracts 5.4.0 y Solidity 0.8.30,
+versiones fijadas en package-lock.json. Pruebas locales con Ganache.
+En /tokens, selecciona MetaMask y Sepolia; elige SKY o Génesis.
+No se firma ni se transmite nada automáticamente. La creación en la
+red pública solo ocurre si tú confirmas la operación con ETH de prueba.
+Nunca compartas semillas o claves privadas. No hay auditoría independiente.

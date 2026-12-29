@@ -8,7 +8,7 @@ async function main(){
  let passed=0;
  const test=async(name,fn)=>{await fn();passed++;console.log("PASS",name)};
  try{
-  const p=new ethers.BrowserProvider(network),o=await p.getSigner(0),a=await p.getSigner(1),b=await p.getSigner(2),oa=await o.getAddress(),aa=await a.getAddress(),ba=await b.getAddress();
+  const p=new ethers.BrowserProvider(network);p.pollingInterval=100;const o=await p.getSigner(0),a=await p.getSigner(1),b=await p.getSigner(2),oa=await o.getAddress(),aa=await a.getAddress(),ba=await b.getAddress();
   const f=new ethers.ContractFactory(artifact.abi,artifact.bytecode,o),c=await f.deploy(oa);const receipt=await c.deploymentTransaction().wait();
   const U=10n**18n,T=1_000_000n*U;
   await test("deployment emits mint event",async()=>{assert.equal(c.interface.parseLog(receipt.logs[0]).args.from,ethers.ZeroAddress);assert.equal(c.interface.parseLog(receipt.logs[0]).args.value,T)});
