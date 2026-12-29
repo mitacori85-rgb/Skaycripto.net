@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mis tokens | Skaycripto Lab</title><link rel="stylesheet" href="/public/status.css"><script defer src="/public/tokens.js"></script></head>
+<body>
+<header><div class="brand"><span class="brandmark" aria-hidden="true">S</span><div><strong>SKAYCRIPTO</strong><small>LAB / STAGING</small></div></div><span class="test">PRUEBAS</span></header>
+<main>
+  <section class="intro"><h1>Mis tokens personales</h1><p>Ethereum Sepolia. Sin dinero real. <a href="/">Volver al panel</a></p></section>
+  <section class="grid two">
+    <article class="panel">
+      <h2>SKY · ERC-20</h2>
+      <div class="wallet-row"><span>Suministro fijo</span><strong>1,000,000 SKY</strong></div>
+      <div class="wallet-row"><span>Red</span><strong>Sepolia · 11155111</strong></div>
+      <div class="wallet-row"><span>Cuenta receptora</span><strong id="recipient">Sin seleccionar</strong></div>
+      <p>Contrato de prueba no auditado, sin emisión adicional. La creación entrega todos los SKY a la cuenta mostrada. Requiere ETH de prueba para gas. No tiene valor monetario ni protección poscuántica nativa.</p>
+      <button id="check-wallet" type="button">Seleccionar MetaMask</button>
+      <button id="deploy-sky" type="button" class="secondary" disabled>Crear contrato en Sepolia</button>
+      <p id="deploy-msg" class="message" role="status" aria-live="polite">Sin transacción iniciada.</p>
+      <p><a id="tx-link" hidden target="_blank" rel="noopener noreferrer">Ver transacción en Sepolia</a></p>
+      <p id="contract-info" hidden>Contrato: <strong id="contract-address"></strong></p>
+      <a href="https://github.com/mitacori85-rgb/Skaycripto.net/tree/main/token-tools/contracts">Código del contrato</a>
+    </article>
+    <article class="panel">
+      <h2>Token personal de FastAPI</h2>
+      <p>Inicia sesión con tu MetaMask configurada. El token de sesión se puede copiar desde el panel; autoriza las consultas de lectura de Beta y las rutas personales, dura 15 minutos y se revoca al cerrar sesión.</p>
+      <a href="/">Iniciar sesión y copiar token</a>
+      <div class="security"><span>Authorization: Bearer</span><span>Solo lectura</span></div><p>Rutas: /v1/personal/status y /v1/personal/wallet.</p>
+    </article>
+    <article class="panel">
+      <h2>Token GitHub</h2>
+      <p>Emite un PAT de permisos limitados desde tu cuenta. Selecciona exclusivamente Skaycripto.net y conserva el token en tu gestor de contraseñas. Validez recomendada: 30 días.</p>
+      <a href="https://github.com/settings/personal-access-tokens/new?name=Skaycripto%20Personal&amp;target_name=mitacori85-rgb&amp;expires_in=30&amp;contents=write" target="_blank" rel="noopener noreferrer">Generar token en GitHub</a>
+    </article>
+    <article class="panel">
+      <h2>Credencial ML-DSA-65</h2>
+      <p>Genera las claves en tu propio equipo, protege la clave privada con contraseña y verifica firmas localmente. La credencial sigue siendo experimental; no reemplaza la firma de MetaMask.</p>
+      <a href="https://github.com/mitacori85-rgb/Skaycripto.net/tree/main/token-tools/pq">Utilidad local de credenciales</a>
+    </article>
+  </section>
+  <footer>No compartas ninguna clave privada, frase de recuperación ni token de acceso.</footer>
+</main>
+</body>
+</html>
