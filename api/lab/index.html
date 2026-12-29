@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skaycripto — Laboratorio</title><link rel="stylesheet" href="/lab/style.css"><script src="/lab/app.js" defer></script></head>
+<body><main>
+<header><div class="brand">SKAYCRIPTO <span>QUANTUM SHIELD</span></div><span class="badge">SOLO PRUEBAS</span></header>
+<h1>Laboratorio Sepolia</h1>
+<p>Consulta la red y compara la dirección pública de MetaMask con la cuenta de seguimiento del servidor. No se solicitan firmas ni transferencias.</p>
+<section class="card"><h2>Acceso a la API</h2><label for="key">Clave API de pruebas</label><input type="password" id="key" autocomplete="off" placeholder="skay_test_…" maxlength="200"><button id="check">Consultar estado</button><button id="clear" class="secondary">Olvidar clave</button><div id="status" role="status">Sin consultar.</div></section>
+<div class="grid">
+<section class="card"><h2>MetaMask</h2><button id="wallet">Conectar para consultar</button><div id="walletResult" role="status">Sin conexión.</div><p class="muted">MetaMask solicitará permiso de lectura. No se cambia de red automáticamente.</p></section>
+<section class="card"><h2>Nodo de pruebas</h2><button id="network">Consultar Sepolia</button><div id="networkResult" role="status">Sin consultar.</div><button id="balance" class="secondary">Consultar dirección registrada</button><div id="balanceResult" role="status"></div></section>
+</div>
+<section class="card"><h2>Verificación de firmas de laboratorio</h2><label for="fixture">Selecciona el archivo demo_request.json generado localmente</label><input id="fixture" type="file" accept="application/json,.json"><button id="verify">Comprobar firmas</button><div id="verifyResult" role="status">Sin verificar.</div><p class="muted">La verificación no equivale a una autorización en Ethereum y no consume el nonce.</p></section>
+<footer>Skaycripto — investigación independiente, no afiliada a Vitalik Buterin. No usar con activos reales.</footer>
+</main></body></html>

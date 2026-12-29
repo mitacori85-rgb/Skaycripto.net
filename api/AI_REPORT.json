@@ -1,0 +1,196 @@
+{
+  "project": "Skaycripto AI Lab",
+  "method": "Automated local parameter search, not generative AI",
+  "assumedTransfers": 50,
+  "samplesPerConfiguration": 3,
+  "network": "Local Ganache test chain",
+  "observations": [
+    {
+      "optimizerRuns": 1,
+      "deployGas": 616211,
+      "transferGas": 496166,
+      "bytecodeBytes": 2723,
+      "securityChecks": "passed",
+      "samples": [
+        {
+          "optimizerRuns": 1,
+          "deployGas": 616211,
+          "transferGas": 496166,
+          "bytecodeBytes": 2723,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 1,
+          "deployGas": 616211,
+          "transferGas": 495771,
+          "bytecodeBytes": 2723,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 1,
+          "deployGas": 616211,
+          "transferGas": 496250,
+          "bytecodeBytes": 2723,
+          "securityChecks": "passed"
+        }
+      ],
+      "scoreGas": 508490
+    },
+    {
+      "optimizerRuns": 50,
+      "deployGas": 616211,
+      "transferGas": 495387,
+      "bytecodeBytes": 2723,
+      "securityChecks": "passed",
+      "samples": [
+        {
+          "optimizerRuns": 50,
+          "deployGas": 616211,
+          "transferGas": 495280,
+          "bytecodeBytes": 2723,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 50,
+          "deployGas": 616211,
+          "transferGas": 495592,
+          "bytecodeBytes": 2723,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 50,
+          "deployGas": 616211,
+          "transferGas": 495387,
+          "bytecodeBytes": 2723,
+          "securityChecks": "passed"
+        }
+      ],
+      "scoreGas": 507711
+    },
+    {
+      "optimizerRuns": 200,
+      "deployGas": 621635,
+      "transferGas": 492376,
+      "bytecodeBytes": 2749,
+      "securityChecks": "passed",
+      "samples": [
+        {
+          "optimizerRuns": 200,
+          "deployGas": 621635,
+          "transferGas": 492543,
+          "bytecodeBytes": 2749,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 200,
+          "deployGas": 621635,
+          "transferGas": 492376,
+          "bytecodeBytes": 2749,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 200,
+          "deployGas": 621635,
+          "transferGas": 492244,
+          "bytecodeBytes": 2749,
+          "securityChecks": "passed"
+        }
+      ],
+      "scoreGas": 504809
+    },
+    {
+      "optimizerRuns": 1000,
+      "deployGas": 633819,
+      "transferGas": 492267,
+      "bytecodeBytes": 2810,
+      "securityChecks": "passed",
+      "samples": [
+        {
+          "optimizerRuns": 1000,
+          "deployGas": 633819,
+          "transferGas": 491956,
+          "bytecodeBytes": 2810,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 1000,
+          "deployGas": 633831,
+          "transferGas": 492280,
+          "bytecodeBytes": 2810,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 1000,
+          "deployGas": 633807,
+          "transferGas": 492267,
+          "bytecodeBytes": 2810,
+          "securityChecks": "passed"
+        }
+      ],
+      "scoreGas": 504943
+    },
+    {
+      "optimizerRuns": 10000,
+      "deployGas": 740621,
+      "transferGas": 490677,
+      "bytecodeBytes": 3318,
+      "securityChecks": "passed",
+      "samples": [
+        {
+          "optimizerRuns": 10000,
+          "deployGas": 740621,
+          "transferGas": 490630,
+          "bytecodeBytes": 3318,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 10000,
+          "deployGas": 740621,
+          "transferGas": 490677,
+          "bytecodeBytes": 3318,
+          "securityChecks": "passed"
+        },
+        {
+          "optimizerRuns": 10000,
+          "deployGas": 740621,
+          "transferGas": 490798,
+          "bytecodeBytes": 3318,
+          "securityChecks": "passed"
+        }
+      ],
+      "scoreGas": 505489
+    }
+  ],
+  "recommendation": {
+    "optimizerRuns": 200,
+    "deployGas": 621635,
+    "transferGas": 492376,
+    "bytecodeBytes": 2749,
+    "securityChecks": "passed",
+    "samples": [
+      {
+        "optimizerRuns": 200,
+        "deployGas": 621635,
+        "transferGas": 492543,
+        "bytecodeBytes": 2749,
+        "securityChecks": "passed"
+      },
+      {
+        "optimizerRuns": 200,
+        "deployGas": 621635,
+        "transferGas": 492376,
+        "bytecodeBytes": 2749,
+        "securityChecks": "passed"
+      },
+      {
+        "optimizerRuns": 200,
+        "deployGas": 621635,
+        "transferGas": 492244,
+        "bytecodeBytes": 2749,
+        "securityChecks": "passed"
+      }
+    ],
+    "scoreGas": 504809
+  },
+  "note": "Gas score uses the median of 3 observed transfers per candidate; calldata randomness introduces noise; benchmark on target testnet before adopting. Review and approve manually; no remote deployment."
+}

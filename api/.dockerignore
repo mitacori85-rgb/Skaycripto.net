@@ -1,0 +1,11 @@
+config/
+.env
+.env.*
+.venv/
+__pycache__/
+*.pyc
+*.zip
+config*/
+secrets/
+*.pem
+*.key
