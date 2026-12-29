@@ -1,4 +1,4 @@
-# Skaycripto Beta 0.6.3 — Ethereum Sepolia
+# Skaycripto Beta 0.6.4 — Ethereum Sepolia
 
 Todos los endpoints Web3 son de solo lectura y validan chain ID 11155111 antes de acceder al nodo. El portal, MetaMask/SIWE, ERC lectores y Quantum Shield experimental se mantienen.
 
@@ -29,3 +29,6 @@ La rama beta-sepolia-endpoints se originó antes de las mejoras 0.6.1/0.6.2. Se 
 Prueba: `python -m unittest -v test_beta test_auth test_web3_read test_status test_endpoints` y `node --check beta.js`.
 
 Pendiente: titularidad DNS/HTTPS, prueba manual de MetaMask, auditoría profesional independiente y persistencia compartida. No se desplegó contrato ni token propio ni se adquirió infraestructura adicional.
+
+## Ajuste 0.6.4
+Se mantiene la consolidación 0.6.3 sin regresiones y se restaura GET /v1/public/status para enlaces y monitores antiguos. Reutiliza la misma caché Sepolia, validación de cadena y límite de consultas de /v1; no expone datos privados.

@@ -13,7 +13,7 @@ from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejecte
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.3-beta"
+app.version = "0.6.4-beta"
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
@@ -110,6 +110,14 @@ async def cached_status():
 async def v1_network():
     return await cached_status()
 
+
+@app.get("/v1/public/status", tags=["Sepolia pública"])
+async def legacy_public_status():
+    # Compatibility for old links and monitors; still shares the strict RPC cache.
+    data = await cached_status()
+    return {**data, "api":"online", "mode":"test", "version":app.version,
+            "network":"Ethereum Sepolia", "siwe":"eip-4361-eoa",
+            "quantum_shield":"experimental-off-chain"}
 
 # All numbers are deliberately fictitious, not investment recommendations or market quotes.
 COLLECTIONS = [

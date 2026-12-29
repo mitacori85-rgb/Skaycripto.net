@@ -156,3 +156,14 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(r.headers["x-frame-options"],"DENY")
         self.assertEqual(r.headers["referrer-policy"],"no-referrer")
         self.assertEqual(r.headers["x-content-type-options"],"nosniff")
+
+    def test_legacy_public_status_uses_shared_cache(self):
+        with patch.object(web3_read,"read",new_callable=AsyncMock,return_value="0x2a") as read:
+            base=self.client.get("/v1/network")
+            legacy=self.client.get("/v1/public/status")
+            self.assertEqual(legacy.status_code,200)
+            for key in ("chain_id","block_number","checked_at","connected","read_only"):
+                self.assertEqual(legacy.json()[key],base.json()[key])
+            self.assertEqual(legacy.json()["version"],"0.6.4-beta")
+            self.assertNotIn("rpc_url",legacy.json())
+            read.assert_awaited_once_with("eth_blockNumber",[])

@@ -1,4 +1,4 @@
-# Skaycripto Beta 0.6.3 — laboratorio de Sepolia
+# Skaycripto Beta 0.6.4 — laboratorio de Sepolia
 
 Rama de despliegue: `beta-launch`. `Dockerfile.beta` ejecuta `beta:app` con un trabajador; el código anterior en `api/` se conserva como laboratorio separado. Todo el portal es de pruebas y no realiza operaciones financieras reales.
 
@@ -65,3 +65,6 @@ El servidor activo debe seguir en staging. Antes de integrar al servicio, ejecut
 - Suite ampliada a 44 pruebas locales (sin RPC real para los casos deterministas) y comprobación de sintaxis JS. GitHub Actions usa únicamente runner estándar del repositorio público, sin secretos ni despliegue automático desde el workflow.
 - Railway tenía un cambio de fuente staged dirigido a la rama divergente antigua; **no aceptar ese cambio sin reconciliarlo**. No aplicar ni descartar modificaciones pendientes ajenas a esta integración. El dominio personalizado sigue pendiente de verificación.
 - Documentación de las rutas: [Ethereum endpoints](docs/ethereum-endpoints.md). Quantum Shield sigue siendo una demostración experimental y no protege MetaMask ni autoriza operaciones reales.
+
+## Ajuste 0.6.4
+Se mantiene la consolidación 0.6.3 sin regresiones y se restaura GET /v1/public/status para enlaces y monitores antiguos. Reutiliza la misma caché Sepolia, validación de cadena y límite de consultas de /v1; no expone datos privados.
