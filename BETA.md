@@ -1,4 +1,4 @@
-# Skaycripto Beta 0.6.2 — laboratorio de Sepolia
+# Skaycripto Beta 0.6.3 — laboratorio de Sepolia
 
 Rama de despliegue: `beta-launch`. `Dockerfile.beta` ejecuta `beta:app` con un trabajador; el código anterior en `api/` se conserva como laboratorio separado. Todo el portal es de pruebas y no realiza operaciones financieras reales.
 
@@ -54,3 +54,12 @@ Referencias: [JSON-RPC Ethereum](https://ethereum.org/es/developers/docs/apis/js
 
 El servidor activo debe seguir en staging. Antes de integrar al servicio, ejecutar la suite y revisar la propuesta; después del despliegue comprobar `/health`, `/sepolia/status`, `/beta/shield` y el acceso real con MetaMask. No cambiar DNS o aceptar cargos sin autorización.
 
+
+
+## Mejora 0.6.3
+- GET /beta/web3/gas: precio sugerido del gas Sepolia en wei y gwei exactos.
+  Solo lectura; no es coste final ni operación financiera.
+- Compatibilidad: /v1/public/status, /v1/network, /v1/blocks/latest y /v1/gas.
+  Estado usa la misma caché; los alias de gas y bloque comparten el mismo límite
+  de consultas. No se añaden consultas de billeteras anónimas.
+- La interfaz incorpora una consulta de gas bajo demanda.

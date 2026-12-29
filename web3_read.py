@@ -15,7 +15,7 @@ HASH = r"^0x[0-9a-fA-F]{64}$"
 MAX_RPC_BYTES = 2_000_000
 READ_METHODS = frozenset({
     "eth_chainId", "eth_blockNumber", "eth_getBalance", "eth_getTransactionCount",
-    "eth_getBlockByNumber", "eth_getTransactionReceipt", "eth_getCode", "eth_call",
+    "eth_getBlockByNumber", "eth_getTransactionReceipt", "eth_getCode", "eth_call", "eth_gasPrice",
 })
 _rpc_slots = asyncio.Semaphore(4)
 
@@ -157,3 +157,17 @@ async def token_balance(contract_address: Annotated[str, Path(pattern=ADDRESS)],
         raise HTTPException(422, "Contrato sin retorno balanceOf compatible")
     return envelope(contract=addr, owner=owner, requested_standard=standard, token_id=token_id,
                     balance_base_units=str(int(result, 16)), standard_certified=False)
+
+@app.get("/beta/web3/gas")
+@app.get("/v1/gas", include_in_schema=False)
+async def gas_price():
+    """Read current suggested gas price. This is not a fee quote or a transaction."""
+    price = quantity(await read("eth_gasPrice", []))
+    whole, frac = divmod(price, 10**9)
+    gwei = f"{whole}.{frac:09d}".rstrip("0").rstrip(".") if frac else str(whole)
+    return envelope(gas_price_wei=str(price), gas_price_gwei=gwei, estimate_only=True)
+
+
+@app.get("/v1/blocks/latest", include_in_schema=False)
+async def latest_block_alias():
+    return await block("latest")
