@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+*.pem
+*.key
+*.used
+credentials/
+.venv/
+.env

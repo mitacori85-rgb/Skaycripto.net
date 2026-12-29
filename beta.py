@@ -14,7 +14,7 @@ from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejecte
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.5-beta"
+app.version = "0.6.6-beta"
 app.include_router(etherscan_router)
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
@@ -85,6 +85,32 @@ def landing():
 def stylesheet(): return FileResponse(ROOT/"beta.css", media_type="text/css")
 @app.get("/beta.js", include_in_schema=False)
 def javascript(): return FileResponse(ROOT/"beta.js", media_type="application/javascript")
+
+# Public compiled artifacts only. The browser wallet, never this API,
+# decides whether to sign and broadcast a Sepolia contract creation.
+PUBLIC = ROOT/"api"/"public"
+TOKENS_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+@app.get("/tokens", include_in_schema=False)
+def tokens_page():
+    return FileResponse(PUBLIC/"tokens.html", headers={"Content-Security-Policy":TOKENS_CSP})
+
+@app.get("/public/tokens.js", include_in_schema=False)
+def tokens_script():
+    return FileResponse(PUBLIC/"tokens.js", media_type="application/javascript")
+
+@app.get("/public/sky-artifact.json", include_in_schema=False)
+def sky_artifact():
+    return FileResponse(PUBLIC/"sky-artifact.json", media_type="application/json")
+
+@app.get("/public/genesis-artifact.json", include_in_schema=False)
+def genesis_artifact():
+    return FileResponse(PUBLIC/"genesis-artifact.json", media_type="application/json")
+
+@app.get("/public/genesis.svg", include_in_schema=False)
+def genesis_art():
+    return FileResponse(PUBLIC/"genesis.svg", media_type="image/svg+xml",
+                        headers={"Content-Security-Policy":"default-src 'none'; sandbox"})
 
 cache = {"until":0, "data":None}
 rpc_lock = asyncio.Lock()
