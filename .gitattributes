@@ -1,0 +1,53 @@
+# Skaycripto.net - GitHub Linguist and Git attributes.
+# Actual source languages (FastAPI, Solidity, Web3 and experimental shield).
+*.py linguist-language=Python
+*.sol linguist-language=Solidity
+*.js linguist-language=JavaScript
+*.cjs linguist-language=JavaScript
+*.mjs linguist-language=JavaScript
+*.ts linguist-language=TypeScript
+*.tsx linguist-language=TSX
+*.html linguist-language=HTML
+*.css linguist-language=CSS
+*.json linguist-language=JSON
+*.yaml linguist-language=YAML
+*.yml linguist-language=YAML
+*.toml linguist-language=TOML
+Dockerfile* linguist-language=Dockerfile
+*.sh linguist-language=Shell
+
+# Documentation (recursive).
+*.md linguist-documentation
+/docs/** linguist-documentation
+
+# Third-party dependencies, root and nested.
+**/node_modules/** linguist-vendored
+**/vendor/** linguist-vendored
+
+# Generated outputs, not hand-written scripts or source.
+/api/public/sky-artifact.json linguist-generated
+**/dist/** linguist-generated
+**/build/** linguist-generated
+**/artifacts/** linguist-generated
+*.min.js linguist-generated
+*.min.css linguist-generated
+Api.elm linguist-generated
+
+# Optional KiCad design files and BOM exporter.
+*.kicad_pcb linguist-detectable
+*.sch linguist-detectable
+/tools/export_bom.py -linguist-detectable
+
+# Normalize text for Linux/Windows; no bulk renormalization.
+* text=auto
+*.py text eol=lf
+*.sol text eol=lf
+*.sh text eol=lf
+Dockerfile* text eol=lf
+
+# Binary assets.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.woff2 binary
