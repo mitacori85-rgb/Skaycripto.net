@@ -68,3 +68,30 @@ El servidor activo debe seguir en staging. Antes de integrar al servicio, ejecut
 
 ## Ajuste 0.6.4
 Se mantiene la consolidación 0.6.3 sin regresiones y se restaura GET /v1/public/status para enlaces y monitores antiguos. Reutiliza la misma caché Sepolia, validación de cadena y límite de consultas de /v1; no expone datos privados.
+
+## 0.6.5-beta — Etherscan MCP (solo investigación en Sepolia)
+
+El servicio utiliza el transporte HTTP de MCP, no necesita Node ni mcp-remote.
+Modo predeterminado: `ETHERSCAN_MCP_MODE=keyless`. Usa el endpoint oficial
+`https://mcp-keyless.etherscan.io/mcp`. Para deshabilitar: `disabled`.
+Para usar el endpoint autenticado, define explícitamente
+`ETHERSCAN_MCP_MODE=authenticated` y `ETHERSCAN_API_KEY` como variable privada
+de Railway. No incluyas la clave en GitHub, frontend ni URL. El uso autenticado
+depende del plan y no se activa automáticamente. Verifica términos y cuotas antes
+de cualquier uso comercial; esta beta es exclusivamente para investigación.
+
+- `GET /beta/web3/etherscan/status`: verificación pública del catálogo y saldo de prueba.
+- `GET /beta/web3/etherscan/balance/{address}`: saldo (wei).
+- `GET /beta/web3/etherscan/transactions/{address}`: historial, page y limit.
+- `GET /beta/web3/etherscan/transfers/{address}`: ERC-20/721/1155, page y limit.
+- `GET /beta/web3/etherscan/contracts/{address}/source` y `/abi`: datos de contrato.
+- `GET /beta/web3/etherscan/transactions/status/{tx_hash}`: estado.
+- `GET /beta/web3/etherscan/logs/{address}?start=...&end=...`: eventos, máximo 5000 bloques.
+
+Salvo status, las consultas necesitan sesión SIWE. El servidor fuerza chainid
+11155111, usa una lista cerrada de herramientas, una operación simultánea,
+seis operaciones por minuto por proceso, respuestas de tamaño limitado y
+timeout. No se reenvían credenciales de usuario. Los resultados son datos no
+confiables para interpretación, no certificaciones ni asesoría financiera.
+Etherscan complementa el RPC y permanece independiente del Quantum Shield
+experimental; no firma, no emite transacciones y no custodia fondos.
