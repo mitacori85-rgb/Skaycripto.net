@@ -2,9 +2,10 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt cryptography==50.0.0 && useradd --create-home appuser
-COPY app.py beta.py beta_personal.py web3_read.py etherscan_mcp.py beta.html beta.css beta.js ./
+COPY app.py beta.py beta_personal.py workers_ai.py web3_read.py etherscan_mcp.py beta.html beta.css beta.js ./
 COPY api/shield.py api/shield.py
 COPY api/public/tokens.html api/public/tokens.js api/public/sky-artifact.json api/public/genesis-artifact.json api/public/genesis.svg api/public/
 USER appuser
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 CMD ["sh","-c","exec uvicorn beta:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --no-access-log"]
+
