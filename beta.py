@@ -8,11 +8,12 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from app import app, root, sepolia_status
+import web3_read  # registers read-only Sepolia routes on the reused app
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.5.0-beta"
+app.version = "0.6.0-beta"
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
@@ -22,6 +23,8 @@ class Guard:
         self.lock = Lock()
         self.start = time.monotonic()
         self.count = 0
+        self.read_start = time.monotonic()
+        self.read_count = 0
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
@@ -34,6 +37,15 @@ class Guard:
                 blocked = self.count > 120
             if blocked:
                 return await JSONResponse({"detail":"Intenta nuevamente en un minuto"},429)(scope,receive,send)
+        if scope["path"].startswith("/beta/web3/"):
+            with self.lock:
+                now = time.monotonic()
+                if now - self.read_start >= 60:
+                    self.read_start, self.read_count = now, 0
+                self.read_count += 1
+                blocked = self.read_count > 30
+            if blocked:
+                return await JSONResponse({"detail":"Límite de consultas de prueba"},429)(scope,receive,send)
         if scope["method"] == "POST":
             body = bytearray()
             while True:

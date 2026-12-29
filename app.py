@@ -12,7 +12,7 @@ import httpx
 from eth_account import Account
 from eth_account.messages import encode_defunct
 from eth_utils import is_address, to_checksum_address
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 CHAIN_ID = 11155111
@@ -28,6 +28,18 @@ if (origin.scheme not in ("https", "http") or not origin.hostname or origin.user
     origin.password or origin.path or origin.query or origin.fragment or
     (origin.scheme == "http" and origin.hostname not in ("localhost", "127.0.0.1"))):
     raise RuntimeError("Invalid PUBLIC_ORIGIN")
+# The platform domain stays canonical. The known custom domain is explicitly
+# allowlisted only for this existing staging service; never trust arbitrary Host.
+ALLOWED_ORIGINS = {ORIGIN}
+if ORIGIN == "https://skaycripto-api-staging.up.railway.app":
+    ALLOWED_ORIGINS.add("https://api.skaycripto.net")
+
+def request_origin(request):
+    candidate = request.headers.get("origin", ORIGIN)
+    if candidate not in ALLOWED_ORIGINS:
+        raise HTTPException(403, "Origen de acceso no autorizado")
+    return candidate
+
 if not RPC_URL.startswith("https://"):
     raise RuntimeError("Sepolia RPC must use HTTPS")
 
@@ -89,7 +101,7 @@ def root():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "mode": "test-only"}
+    return {"status": "ok", "mode": "test-only", "version": app.version}
 
 
 @app.get("/sepolia/status")
@@ -117,34 +129,36 @@ async def sepolia_status():
 
 
 @app.post("/auth/nonce")
-def nonce(data: Wallet):
-    if not is_address(data.address):
+def nonce(data: Wallet, request: Request):
+    if not is_address(data.address) or int(data.address, 16) == 0:
         raise HTTPException(422, "Direccion invalida")
+    selected_origin = request_origin(request)
     address = to_checksum_address(data.address)
     now = int(time.time())
     value = secrets.token_hex(16)
     # Server constructs the exact ERC-4361 message. No arbitrary message is accepted.
     message = (
-        f"{origin.scheme}://{origin.netloc} wants you to sign in with your Ethereum account:\n"
+        f"{selected_origin} wants you to sign in with your Ethereum account:\n"
         f"{address}\n\n"
         "Skaycripto Lab test login only. No transaction or payment.\n\n"
-        f"URI: {ORIGIN}\nVersion: 1\nChain ID: {CHAIN_ID}\n"
+        f"URI: {selected_origin}\nVersion: 1\nChain ID: {CHAIN_ID}\n"
         f"Nonce: {value}\nIssued At: {utc(now)}\nExpiration Time: {utc(now + CHALLENGE_TTL)}"
     )
     with lock:
         prune(now)
         if len(challenges) >= MAX_ENTRIES:
             raise HTTPException(429, "Demasiados desafios activos")
-        challenges[value] = {"message": message, "address": address, "expires": now + CHALLENGE_TTL}
+        challenges[value] = {"message": message, "address": address, "origin": selected_origin, "expires": now + CHALLENGE_TTL}
     return {"nonce": value, "message": message, "expires_in": CHALLENGE_TTL}
 
 
 @app.post("/auth/verify")
-def verify(data: SignedChallenge):
+def verify(data: SignedChallenge, request: Request):
+    selected_origin = request_origin(request)
     with lock:
         prune(time.time())
         challenge = challenges.get(data.nonce)
-        if not challenge or data.message != challenge["message"]:
+        if not challenge or data.message != challenge["message"] or challenge["origin"] != selected_origin:
             raise HTTPException(401, "Desafio invalido o expirado")
         try:
             signer = Account.recover_message(encode_defunct(text=data.message), signature=data.signature)
