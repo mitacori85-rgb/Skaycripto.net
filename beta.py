@@ -7,12 +7,13 @@ from threading import Lock
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
-from app import app, root, sepolia_status
+from app import app, root, sepolia_status, RPC_URL
+from ethereum_readonly import make_router
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.5.0-beta"
+app.version = "0.5.1-beta"
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
@@ -57,6 +58,7 @@ class Guard:
         await self.app(scope, receive, send)
 
 app.add_middleware(Guard)
+app.include_router(make_router(RPC_URL))
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
     return JSONResponse({"detail":"Solicitud inválida"}, status_code=422)
