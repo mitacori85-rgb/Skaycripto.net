@@ -3,13 +3,14 @@ import hashlib
 import hmac
 import os
 import re
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 _PATTERN = re.compile(r"sky_beta_[A-Za-z0-9_-]{43}")
 _bearer = HTTPBearer(auto_error=False, scheme_name="SkaycriptoServiceBearer",
-                     description="Private Railway service token; Sepolia read-only.")
+                     description="Private Railway service token; expires at configured UTC deadline; Sepolia read-only.")
 
 def _matches(candidate: str, expected: str) -> bool:
     if not _PATTERN.fullmatch(candidate) or not _PATTERN.fullmatch(expected):
@@ -17,11 +18,26 @@ def _matches(candidate: str, expected: str) -> bool:
     return hmac.compare_digest(hashlib.sha256(candidate.encode()).digest(),
                                hashlib.sha256(expected.encode()).digest())
 
+def token_expiry():
+    """Return a timezone-aware deadline; missing or malformed configuration fails closed."""
+    raw = os.getenv("SKAYCRIPTO_API_TOKEN_EXPIRES_AT", "")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", raw):
+        return None
+    try:
+        return datetime.strptime(raw, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+def token_active():
+    expiry = token_expiry()
+    return expiry is not None and datetime.now(timezone.utc) < expiry
+
 def require_read_token(request: Request,
                        credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)):
     expected = os.getenv("SKAYCRIPTO_API_TOKEN", "")
     if (len(request.headers.getlist("authorization")) != 1 or credentials is None
             or credentials.scheme.lower() != "bearer"
+            or not token_active()
             or not _matches(credentials.credentials, expected)):
         raise HTTPException(401, "Credencial de servicio ausente o inválida",
                             headers={"WWW-Authenticate": "Bearer"})
@@ -36,7 +52,8 @@ def service_router(network, wallet, collections):
     def status():
         return {"authenticated": True, "credential_type": "service", "scope": "read:sepolia",
                 "chain_id": 11155111, "read_only": True, "broadcast_enabled": False,
-                "wallet_identity_verified": False}
+                "wallet_identity_verified": False,
+                "expires_at": os.getenv("SKAYCRIPTO_API_TOKEN_EXPIRES_AT")}
 
     @router.get("/network")
     async def network_status():
