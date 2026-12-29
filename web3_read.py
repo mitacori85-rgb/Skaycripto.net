@@ -14,7 +14,7 @@ ADDRESS = r"^0x[0-9a-fA-F]{40}$"
 HASH = r"^0x[0-9a-fA-F]{64}$"
 MAX_RPC_BYTES = 2_000_000
 READ_METHODS = frozenset({
-    "eth_chainId", "eth_getBalance", "eth_getTransactionCount",
+    "eth_chainId", "eth_blockNumber", "eth_getBalance", "eth_getTransactionCount",
     "eth_getBlockByNumber", "eth_getTransactionReceipt", "eth_getCode", "eth_call",
 })
 _rpc_slots = asyncio.Semaphore(4)

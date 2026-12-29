@@ -1,4 +1,4 @@
-# Skaycripto Beta 0.6.1 — laboratorio de Sepolia
+# Skaycripto Beta 0.6.2 — laboratorio de Sepolia
 
 Rama de despliegue: `beta-launch`. `Dockerfile.beta` ejecuta `beta:app` con un trabajador; el código anterior en `api/` se conserva como laboratorio separado. Todo el portal es de pruebas y no realiza operaciones financieras reales.
 
@@ -27,7 +27,7 @@ El origen SIWE se comprueba con una lista fija del servidor, no con Host. El par
 
 ```sh
 pip install -r requirements.txt cryptography==50.0.0
-python -m unittest -v test_beta test_auth test_web3_read
+python -m unittest -v test_beta test_auth test_web3_read test_status
 node --check beta.js
 uvicorn beta:app --port 8000
 ```
@@ -44,3 +44,13 @@ MetaMask requiere un entorno HTTPS o localhost y Sepolia seleccionada. No se inc
 - Limitaciones: sesiones y rate limits volátiles y de un solo proceso; no EIP-1271 para carteras de contrato; no auditoría profesional independiente, SCA exhaustiva ni prueba manual con extensión MetaMask; no datos financieros reales. Quantum Shield es una demostración local y **no** protege una wallet Ethereum ni garantiza resistencia poscuántica en cadena. Mantener solo staging.
 
 Referencias: [JSON-RPC Ethereum](https://ethereum.org/es/developers/docs/apis/json-rpc/), [EIP-4361](https://eips.ethereum.org/EIPS/eip-4361).
+
+## Cambios 0.6.2 (propuesta de endurecimiento)
+
+- `/sepolia/status` comparte el cliente RPC de solo lectura con el explorador: tamaño y tiempo limitados, lista permitida de métodos y comprobación estricta de la cadena y del bloque. `checked_at` indica el momento de la consulta real, incluyendo respuestas desde caché.
+- El navegador valida origen, dirección y nonce del desafío SIWE antes de solicitar la firma. Las peticiones HTTP tienen límite de 25 segundos y las respuestas antiguas no pisan las consultas nuevas. El tiempo mostrado proviene del servidor; si falla una consulta, se oculta el dato anterior.
+- Los rechazos por límite de solicitudes indican `Retry-After` y no son almacenables en caché; las solicitudes demasiado grandes tampoco se almacenan.
+- `test_status.py` comprueba éxito, caché, fallo y recuperación, respuestas inválidas y ausencia de métodos de envío. No requiere red, fondos o secretos.
+
+El servidor activo debe seguir en staging. Antes de integrar al servicio, ejecutar la suite y revisar la propuesta; después del despliegue comprobar `/health`, `/sepolia/status`, `/beta/shield` y el acceso real con MetaMask. No cambiar DNS o aceptar cargos sin autorización.
+

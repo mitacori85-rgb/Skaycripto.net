@@ -13,7 +13,7 @@ from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejecte
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.1-beta"
+app.version = "0.6.2-beta"
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
@@ -36,7 +36,7 @@ class Guard:
                 self.count += 1
                 blocked = self.count > 120
             if blocked:
-                return await JSONResponse({"detail":"Intenta nuevamente en un minuto"},429)(scope,receive,send)
+                return await JSONResponse({"detail":"Intenta nuevamente en un minuto"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
         if scope["path"].startswith("/beta/web3/"):
             with self.lock:
                 now = time.monotonic()
@@ -45,7 +45,7 @@ class Guard:
                 self.read_count += 1
                 blocked = self.read_count > 30
             if blocked:
-                return await JSONResponse({"detail":"Límite de consultas de prueba"},429)(scope,receive,send)
+                return await JSONResponse({"detail":"Límite de consultas de prueba"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
         if scope["method"] == "POST":
             body = bytearray()
             while True:
@@ -54,7 +54,7 @@ class Guard:
                     return
                 body.extend(event.get("body", b""))
                 if len(body) > 8192:
-                    return await JSONResponse({"detail":"Solicitud demasiado grande"},413)(scope,receive,send)
+                    return await JSONResponse({"detail":"Solicitud demasiado grande"},413,headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})(scope,receive,send)
                 if not event.get("more_body", False):
                     break
             original = receive
@@ -92,10 +92,16 @@ async def cached_status():
             if cache["data"] is None: raise HTTPException(503,"Sepolia no disponible")
             return cache["data"]
         try:
-            data = await sepolia_status()
+            # Reuse strict, size-bounded, timeout-bounded, chain-validated RPC.
+            block = web3_read.quantity(await web3_read.read("eth_blockNumber", []))
+            if block <= 0:
+                raise HTTPException(503, "Bloque inválido")
+            data = {"connected": True, "chain_id": web3_read.CHAIN_ID,
+                    "block_number": block, "network": "sepolia",
+                    "checked_at": int(time.time())}
         except HTTPException:
             cache.update(until=time.monotonic()+10,data=None)
-            raise
+            raise HTTPException(503, "Sepolia no disponible") from None
         cache.update(until=time.monotonic()+30,data=data)
         return data
 
