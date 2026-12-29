@@ -92,9 +92,8 @@ def install_siwe(app: FastAPI, origin: str, gate):
             sessions[digest] = (address, expires)
         return {"access_token":token,"token_type":"Bearer","expires_in":900,"address":address,"chain_id":11155111}
 
-    @app.get("/v1/siwe/me")
-    def me(authorization: str | None = Header(default=None)):
-        gate.check()
+    def lookup_session(authorization: str | None):
+        """Resolve a live session without disclosing the bearer token."""
         if not authorization or not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}", authorization):
             raise HTTPException(401,"Bearer token required")
         digest = hashlib.sha256(authorization[7:].encode()).hexdigest()
@@ -103,7 +102,13 @@ def install_siwe(app: FastAPI, origin: str, gate):
             entry = sessions.get(digest)
         if not entry:
             raise HTTPException(401,"Invalid or expired session")
-        return {"authenticated":True,"address":entry[0],"chain_id":11155111,"scope":"staging sign-in only"}
+        return entry
+
+    @app.get("/v1/siwe/me")
+    def me(authorization: str | None = Header(default=None)):
+        gate.check()
+        entry = lookup_session(authorization)
+        return {"authenticated":True,"address":entry[0],"chain_id":11155111,"scope":"staging sign-in; personal read access only for configured wallet"}
 
     @app.post("/v1/siwe/logout")
     def logout(authorization: str | None = Header(default=None)):
@@ -117,3 +122,5 @@ def install_siwe(app: FastAPI, origin: str, gate):
         if not entry:
             raise HTTPException(401,"Invalid or expired session")
         return {"authenticated":False}
+
+    return lookup_session
