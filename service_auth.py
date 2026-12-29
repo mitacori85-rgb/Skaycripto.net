@@ -1,0 +1,53 @@
+"""Read-only service credential; separate from SIWE sessions and AI keys."""
+import hashlib
+import hmac
+import os
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+_PATTERN = re.compile(r"sky_beta_[A-Za-z0-9_-]{43}")
+_bearer = HTTPBearer(auto_error=False, scheme_name="SkaycriptoServiceBearer",
+                     description="Private Railway service token; Sepolia read-only.")
+
+def _matches(candidate: str, expected: str) -> bool:
+    if not _PATTERN.fullmatch(candidate) or not _PATTERN.fullmatch(expected):
+        return False
+    return hmac.compare_digest(hashlib.sha256(candidate.encode()).digest(),
+                               hashlib.sha256(expected.encode()).digest())
+
+def require_read_token(request: Request,
+                       credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)):
+    expected = os.getenv("SKAYCRIPTO_API_TOKEN", "")
+    if (len(request.headers.getlist("authorization")) != 1 or credentials is None
+            or credentials.scheme.lower() != "bearer"
+            or not _matches(credentials.credentials, expected)):
+        raise HTTPException(401, "Credencial de servicio ausente o inválida",
+                            headers={"WWW-Authenticate": "Bearer"})
+    if request.method != "GET":
+        raise HTTPException(403, "Token de solo lectura")
+
+def service_router(network, wallet, collections):
+    router = APIRouter(prefix="/v1/service", tags=["Servicio privado: solo lectura"],
+                       dependencies=[Depends(require_read_token)])
+
+    @router.get("/status")
+    def status():
+        return {"authenticated": True, "credential_type": "service", "scope": "read:sepolia",
+                "chain_id": 11155111, "read_only": True, "broadcast_enabled": False,
+                "wallet_identity_verified": False}
+
+    @router.get("/network")
+    async def network_status():
+        return await network()
+
+    @router.get("/wallet")
+    async def wallet_status():
+        return await wallet()
+
+    @router.get("/collections")
+    def demo_collections():
+        return collections()
+
+    return router
