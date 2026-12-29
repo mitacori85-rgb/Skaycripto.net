@@ -23,7 +23,6 @@ async function query(id,output,fn,requiresAuth=false){
   finally{b.disabled=requiresAuth&&!token;}
 }
 function addressInput(id){const a=el(id).value.trim();if(!addressPattern.test(a))throw Error("Dirección Ethereum inválida.");return a;}
-el("find-gas").addEventListener("click",()=>query("find-gas","explorer-result",()=>call("/beta/web3/gas")));
 el("find-block").addEventListener("click",()=>query("find-block","explorer-result",()=>{
   const n=el("block-query").value.trim();if(!/^(latest|0|[1-9][0-9]{0,15})$/.test(n))throw Error("Número de bloque inválido.");
   return call("/beta/web3/blocks/"+n);
@@ -46,3 +45,6 @@ el("token-balance").addEventListener("click",()=>query("token-balance","token-re
   if(standard==="erc1155"){const i=el("token-id").value.trim();if(!/^(0|[1-9][0-9]{0,77})$/.test(i)||BigInt(i)>=2n**256n)throw Error("Token ID inválido.");params.set("token_id",i);}
   return call("/beta/web3/tokens/"+a+"?"+params,undefined,token);
 },true));
+
+el("find-address").addEventListener("click",()=>query("find-address","explorer-result",()=>call("/beta/web3/addresses/"+addressInput("address-query"))));
+el("find-gas").addEventListener("click",()=>query("find-gas","explorer-result",()=>call("/beta/web3/gas")));

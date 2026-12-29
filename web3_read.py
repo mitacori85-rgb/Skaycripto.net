@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+from datetime import datetime, timezone
 from typing import Annotated
 
 import httpx
@@ -158,16 +159,42 @@ async def token_balance(contract_address: Annotated[str, Path(pattern=ADDRESS)],
     return envelope(contract=addr, owner=owner, requested_standard=standard, token_id=token_id,
                     balance_base_units=str(int(result, 16)), standard_certified=False)
 
-@app.get("/beta/web3/gas")
-@app.get("/v1/gas", include_in_schema=False)
+
+# Consolidated from the earlier beta-sepolia-endpoints branch. All aliases use
+# the same strict RPC client, chain verification and shared process gate.
+def format_units(value, decimals):
+    whole, fraction = divmod(value, 10 ** decimals)
+    return f"{whole}.{fraction:0{decimals}d}".rstrip("0").rstrip(".") if fraction else str(whole)
+
+
+@app.get("/v1/gas", tags=["Sepolia pública"])
+@app.get("/beta/web3/gas", tags=["Sepolia pública"])
 async def gas_price():
-    """Read current suggested gas price. This is not a fee quote or a transaction."""
     price = quantity(await read("eth_gasPrice", []))
-    whole, frac = divmod(price, 10**9)
-    gwei = f"{whole}.{frac:09d}".rstrip("0").rstrip(".") if frac else str(whole)
-    return envelope(gas_price_wei=str(price), gas_price_gwei=gwei, estimate_only=True)
+    return envelope(gas_price_wei=str(price), gas_price_gwei=format_units(price, 9),
+                    estimate_only=True)
 
 
-@app.get("/v1/blocks/latest", include_in_schema=False)
-async def latest_block_alias():
-    return await block("latest")
+@app.get("/v1/wallet/{address}", tags=["Sepolia pública"])
+@app.get("/beta/web3/addresses/{address}", tags=["Sepolia pública"])
+async def public_address(address: Annotated[str, Path(pattern=ADDRESS)]):
+    addr = to_checksum_address(address)
+    amount = quantity(await read("eth_getBalance", [addr, "latest"]))
+    return envelope(address=addr, balance_wei=str(amount),
+                    balance_test_eth=format_units(amount, 18),
+                    address_public=True, ownership_verified=False)
+
+
+@app.get("/v1/blocks/latest", tags=["Sepolia pública"])
+async def v1_latest_block():
+    result = await block("latest")
+    try:
+        timestamp = datetime.fromtimestamp(result["timestamp"], timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        raise upstream_error() from None
+    return {**result, "timestamp_unix": result["timestamp"], "timestamp": timestamp}
+
+
+@app.get("/v1/transactions/{tx_hash}", tags=["Sepolia pública"])
+async def v1_receipt(tx_hash: Annotated[str, Path(pattern=HASH)]):
+    return await transaction(tx_hash)
