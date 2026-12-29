@@ -13,11 +13,12 @@ from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejecte
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.2-beta"
+app.version = "0.6.3-beta"
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
 class Guard:
+    """One shared 30/minute Web3 budget across legacy and Beta routes."""
     def __init__(self, app):
         self.app = app
         self.lock = Lock()
@@ -37,7 +38,7 @@ class Guard:
                 blocked = self.count > 120
             if blocked:
                 return await JSONResponse({"detail":"Intenta nuevamente en un minuto"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
-        if scope["path"].startswith("/beta/web3/"):
+        if scope["path"].startswith(("/beta/web3/", "/v1/")):
             with self.lock:
                 now = time.monotonic()
                 if now - self.read_start >= 60:
@@ -96,7 +97,7 @@ async def cached_status():
             block = web3_read.quantity(await web3_read.read("eth_blockNumber", []))
             if block <= 0:
                 raise HTTPException(503, "Bloque inválido")
-            data = {"connected": True, "chain_id": web3_read.CHAIN_ID,
+            data = {"connected": True, "chain_id": web3_read.CHAIN_ID, "read_only": True,
                     "block_number": block, "network": "sepolia",
                     "checked_at": int(time.time())}
         except HTTPException:
@@ -104,6 +105,11 @@ async def cached_status():
             raise HTTPException(503, "Sepolia no disponible") from None
         cache.update(until=time.monotonic()+30,data=data)
         return data
+
+@app.get("/v1/network", tags=["Sepolia pública"])
+async def v1_network():
+    return await cached_status()
+
 
 # All numbers are deliberately fictitious, not investment recommendations or market quotes.
 COLLECTIONS = [

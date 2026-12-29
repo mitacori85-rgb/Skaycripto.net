@@ -13,12 +13,13 @@ from eth_account import Account
 from eth_account.messages import encode_defunct
 from eth_utils import is_address, to_checksum_address
 from fastapi import FastAPI, Header, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 CHAIN_ID = 11155111
 CHALLENGE_TTL = 300
 SESSION_TTL = 900
 MAX_ENTRIES = 1000
+MAX_SIGNATURE_ATTEMPTS = 3
 RPC_URL = os.getenv("SEPOLIA_RPC_URL", "https://ethereum-sepolia-rpc.publicnode.com")
 ORIGIN = os.getenv("PUBLIC_ORIGIN") or (
     "https://" + os.environ["RAILWAY_PUBLIC_DOMAIN"] if os.getenv("RAILWAY_PUBLIC_DOMAIN") else "http://localhost:8000"
@@ -90,14 +91,18 @@ async def security_headers(request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
     return response
 
 
 class Wallet(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     address: str = Field(min_length=42, max_length=42)
 
 
 class SignedChallenge(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     nonce: str = Field(pattern=r"^[0-9a-f]{32}$")
     message: str = Field(min_length=1, max_length=2048)
     signature: str = Field(pattern=r"^0x[0-9a-fA-F]{130}$")
@@ -157,7 +162,8 @@ def nonce(data: Wallet, request: Request):
         prune(now)
         if len(challenges) >= MAX_ENTRIES:
             raise HTTPException(429, "Demasiados desafios activos")
-        challenges[value] = {"message": message, "address": address, "origin": selected_origin, "expires": now + CHALLENGE_TTL}
+        challenges[value] = {"message": message, "address": address, "origin": selected_origin,
+                             "expires": now + CHALLENGE_TTL, "attempts": 0}
     return {"nonce": value, "message": message, "expires_in": CHALLENGE_TTL}
 
 
@@ -171,9 +177,13 @@ def verify(data: SignedChallenge, request: Request):
             raise HTTPException(401, "Desafio invalido o expirado")
         try:
             signer = Account.recover_message(encode_defunct(text=data.message), signature=data.signature)
+            signature_ok = signer.lower() == challenge["address"].lower()
         except Exception:
-            raise HTTPException(401, "Firma invalida")
-        if signer.lower() != challenge["address"].lower():
+            signature_ok = False
+        if not signature_ok:
+            challenge["attempts"] += 1
+            if challenge["attempts"] >= MAX_SIGNATURE_ATTEMPTS:
+                del challenges[data.nonce]
             raise HTTPException(401, "Firma invalida")
         if len(sessions) >= MAX_ENTRIES:
             raise HTTPException(429, "Demasiadas sesiones activas")

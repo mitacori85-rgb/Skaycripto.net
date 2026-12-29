@@ -1,4 +1,4 @@
-# Skaycripto Beta 0.6.2 — laboratorio de Sepolia
+# Skaycripto Beta 0.6.3 — laboratorio de Sepolia
 
 Rama de despliegue: `beta-launch`. `Dockerfile.beta` ejecuta `beta:app` con un trabajador; el código anterior en `api/` se conserva como laboratorio separado. Todo el portal es de pruebas y no realiza operaciones financieras reales.
 
@@ -27,7 +27,7 @@ El origen SIWE se comprueba con una lista fija del servidor, no con Host. El par
 
 ```sh
 pip install -r requirements.txt cryptography==50.0.0
-python -m unittest -v test_beta test_auth test_web3_read test_status
+python -m unittest -v test_beta test_auth test_web3_read test_status test_endpoints
 node --check beta.js
 uvicorn beta:app --port 8000
 ```
@@ -54,3 +54,14 @@ Referencias: [JSON-RPC Ethereum](https://ethereum.org/es/developers/docs/apis/js
 
 El servidor activo debe seguir en staging. Antes de integrar al servicio, ejecutar la suite y revisar la propuesta; después del despliegue comprobar `/health`, `/sepolia/status`, `/beta/shield` y el acceso real con MetaMask. No cambiar DNS o aceptar cargos sin autorización.
 
+
+
+## Cambios 0.6.3 — endpoints consolidados y seguridad
+
+- Se fusionó la funcionalidad de beta-sepolia-endpoints con beta-launch sin regresar a la versión 0.5.1: /v1/network, /v1/blocks/latest, /v1/gas, /v1/wallet/{address} y /v1/transactions/{tx_hash}.
+- El gas y el saldo público también se pueden consultar desde el explorador. Los valores wei, gwei y ETH se representan como cadenas exactas y las lecturas públicas no acreditan propiedad.
+- El mismo cliente RPC limitado verifica Sepolia en todas las consultas. Los endpoints /v1 y /beta/web3 comparten cuota de 30/min por proceso; se conserva el caché de estado.
+- SIWE rechaza campos de entrada no definidos, omite detalles de validación, invalida desafíos después de tres firmas incorrectas y mantiene sesión revocable. Se añaden cabeceras anti-frame y política no-referrer.
+- Suite ampliada a 44 pruebas locales (sin RPC real para los casos deterministas) y comprobación de sintaxis JS. GitHub Actions usa únicamente runner estándar del repositorio público, sin secretos ni despliegue automático desde el workflow.
+- Railway tenía un cambio de fuente staged dirigido a la rama divergente antigua; **no aceptar ese cambio sin reconciliarlo**. No aplicar ni descartar modificaciones pendientes ajenas a esta integración. El dominio personalizado sigue pendiente de verificación.
+- Documentación de las rutas: [Ethereum endpoints](docs/ethereum-endpoints.md). Quantum Shield sigue siendo una demostración experimental y no protege MetaMask ni autoriza operaciones reales.

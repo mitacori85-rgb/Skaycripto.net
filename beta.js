@@ -45,3 +45,6 @@ el("token-balance").addEventListener("click",()=>query("token-balance","token-re
   if(standard==="erc1155"){const i=el("token-id").value.trim();if(!/^(0|[1-9][0-9]{0,77})$/.test(i)||BigInt(i)>=2n**256n)throw Error("Token ID inválido.");params.set("token_id",i);}
   return call("/beta/web3/tokens/"+a+"?"+params,undefined,token);
 },true));
+
+el("find-address").addEventListener("click",()=>query("find-address","explorer-result",()=>call("/beta/web3/addresses/"+addressInput("address-query"))));
+el("find-gas").addEventListener("click",()=>query("find-gas","explorer-result",()=>call("/beta/web3/gas")));
