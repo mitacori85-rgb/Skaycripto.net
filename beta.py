@@ -1,0 +1,121 @@
+"""Beta pública de pruebas. Reutiliza SIWE, RPC y Quantum Shield del repositorio."""
+import asyncio
+import time
+from pathlib import Path
+from threading import Lock
+
+from fastapi import HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
+from app import app, root, sepolia_status
+from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
+
+ROOT = Path(__file__).parent
+app.title = "Skaycripto Beta"
+app.version = "0.5.0-beta"
+app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
+
+# Process-wide bounded gates for the single-worker staging deployment.
+class Guard:
+    def __init__(self, app):
+        self.app = app
+        self.lock = Lock()
+        self.start = time.monotonic()
+        self.count = 0
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        if scope["path"].startswith("/auth/") or scope["path"] == "/beta/shield":
+            with self.lock:
+                now = time.monotonic()
+                if now - self.start >= 60:
+                    self.start, self.count = now, 0
+                self.count += 1
+                blocked = self.count > 120
+            if blocked:
+                return await JSONResponse({"detail":"Intenta nuevamente en un minuto"},429)(scope,receive,send)
+        if scope["method"] == "POST":
+            body = bytearray()
+            while True:
+                event = await receive()
+                if event["type"] == "http.disconnect":
+                    return
+                body.extend(event.get("body", b""))
+                if len(body) > 8192:
+                    return await JSONResponse({"detail":"Solicitud demasiado grande"},413)(scope,receive,send)
+                if not event.get("more_body", False):
+                    break
+            original = receive
+            done = False
+            async def replay():
+                nonlocal done
+                if not done:
+                    done = True
+                    return {"type":"http.request","body":bytes(body),"more_body":False}
+                return await original()
+            receive = replay
+        await self.app(scope, receive, send)
+
+app.add_middleware(Guard)
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"detail":"Solicitud inválida"}, status_code=422)
+
+@app.get("/", include_in_schema=False)
+def landing():
+    return FileResponse(ROOT/"beta.html",headers={
+        "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"})
+@app.get("/beta.css", include_in_schema=False)
+def stylesheet(): return FileResponse(ROOT/"beta.css", media_type="text/css")
+@app.get("/beta.js", include_in_schema=False)
+def javascript(): return FileResponse(ROOT/"beta.js", media_type="application/javascript")
+
+cache = {"until":0, "data":None}
+rpc_lock = asyncio.Lock()
+@app.get("/sepolia/status")
+async def cached_status():
+    async with rpc_lock:
+        if cache["until"]>time.monotonic():
+            if cache["data"] is None: raise HTTPException(503,"Sepolia no disponible")
+            return cache["data"]
+        try:
+            data = await sepolia_status()
+        except HTTPException:
+            cache.update(until=time.monotonic()+10,data=None)
+            raise
+        cache.update(until=time.monotonic()+30,data=data)
+        return data
+
+# All numbers are deliberately fictitious, not investment recommendations or market quotes.
+COLLECTIONS = [
+    {"id":"crypto","label":"Cripto","assets":[{"symbol":"BTC","name":"Bitcoin","price":65000,"change":1.4},{"symbol":"ETH","name":"Ethereum","price":3200,"change":-0.8},{"symbol":"SOL","name":"Solana","price":150,"change":2.1}]},
+    {"id":"equity","label":"Acciones","assets":[{"symbol":"AAPL","name":"Apple","price":190,"change":0.5},{"symbol":"MSFT","name":"Microsoft","price":420,"change":-0.3},{"symbol":"NVDA","name":"NVIDIA","price":120,"change":1.8}]},
+    {"id":"etf","label":"ETF","assets":[{"symbol":"SPY","name":"S&P 500 ETF","price":520,"change":0.7},{"symbol":"QQQ","name":"Nasdaq 100 ETF","price":440,"change":0.9}]},
+    {"id":"fx","label":"Divisas","assets":[{"symbol":"USD/MXN","name":"Dólar / peso","price":18.5,"change":-0.2},{"symbol":"EUR/USD","name":"Euro / dólar","price":1.08,"change":0.1}]}
+]
+@app.get("/beta/collections")
+def collections():
+    return {"mode":"simulation","currency":"indicative demo units","market_data":False,"collections":COLLECTIONS}
+
+@app.get("/beta/shield")
+def shield_status():
+    # Isolated, ephemeral keys and fictional local ledger. Never sends a transaction.
+    signer = DemoSigner()
+    acct = bytes.fromhex("11"*20)
+    demo = DemoAccount(chain_id=11155111, account=acct, initial_balance=100,
+        classic_key=signer.classic.public_key(), pq_key=signer.pq.public_key())
+    op = Transfer(11155111,acct,bytes.fromhex("22"*20),1,0,int(time.time())+60)
+    auth = signer.sign(op)
+    bad = Authorization(auth.classic,bytes([auth.post_quantum[0]^1])+auth.post_quantum[1:])
+    tamper=False
+    try: demo.execute(op,bad)
+    except Rejected: tamper=demo.balance==100 and demo.nonce==0
+    demo.execute(op,auth)
+    valid=demo.balance==99 and demo.nonce==1
+    replay=False
+    try: demo.execute(op,auth)
+    except Rejected: replay=demo.balance==99 and demo.nonce==1
+    return {"mode":"experimental-off-chain","algorithms":["ECDSA-secp256k1","ML-DSA-65"],
+            "valid":valid,"tamper_rejected":tamper,"replay_rejected":replay,
+            "broadcast":False,"real_funds":False}
