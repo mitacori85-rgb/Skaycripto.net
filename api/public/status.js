@@ -23,7 +23,7 @@ async function load(){
   }catch(e){mark("api","No disponible",false);mark("network","Sin verificar",false);$("block").textContent="—";$("checked").textContent="No se pudo consultar";}
   finally{$("refresh").disabled=false;}
 }
-function clear(){generation++;token=null;wallet=null;$("wallet").textContent="Sin conectar";mark("session","No autenticada",false);$("connect").hidden=false;$("logout").hidden=true;}
+function clear(){generation++;token=null;wallet=null;$("wallet").textContent="Sin conectar";mark("session","No autenticada",false);$("connect").hidden=false;$("logout").hidden=true;$("copy-personal").hidden=true;}
 async function invalidate(message){
   const old=token;clear();say(message);
   if(old){try{await call("/v1/siwe/logout",{},old);}catch(e){/* expires automatically */}}
@@ -57,10 +57,19 @@ async function connect(){
     token=verified.access_token;wallet=session.address;mark("session","Autenticada en Sepolia",true);
     $("connect").hidden=true;$("logout").hidden=false;say("Sesión activa por 15 minutos. No se realizó ninguna transacción.");
     const active=token;setTimeout(()=>{if(token===active)invalidate("Tu sesión expiró. Inicia sesión nuevamente.");},900000);
+    try{
+      await call("/v1/status",undefined,active);
+      if(token===active){$("copy-personal").hidden=false;say("Sesión personal activa: puedes copiar el token API de solo lectura. Caduca al salir o en 15 minutos.");}
+    }catch(e){if(token===active)say("Sesión SIWE activa. El acceso API personal está reservado a la dirección configurada.");}
   }catch(e){clear();say(e.message||"No se pudo iniciar sesión.");}
   finally{$("connect").disabled=false;}
 }
 $("connect").addEventListener("click",connect);
 $("logout").addEventListener("click",()=>invalidate("Sesión cerrada."));
+$("copy-personal").addEventListener("click",async()=>{
+  if(!token||$("copy-personal").hidden)return;
+  try{await navigator.clipboard.writeText(token);say("Token copiado. Úsalo como Authorization: Bearer; no lo compartas. Caduca en 15 minutos o al cerrar sesión.");}
+  catch(e){say("No se pudo copiar; revisa los permisos del navegador.");}
+});
 $("refresh").addEventListener("click",load);
 load();setInterval(load,60000);

@@ -1,0 +1,10 @@
+const fs=require("fs"), path=require("path"), solc=require("solc");
+const root=path.resolve(__dirname,"../..");
+const source=fs.readFileSync(path.join(root,"token-tools/contracts/SKYTest.sol"),"utf8");
+const input={language:"Solidity",sources:{"SKYTest.sol":{content:source}},settings:{optimizer:{enabled:true,runs:200},evmVersion:"shanghai",outputSelection:{"*":{"*":["abi","evm.bytecode.object"]}}}};
+const o=JSON.parse(solc.compile(JSON.stringify(input)));
+for(const d of o.errors||[]) console.error(d.formattedMessage);
+if((o.errors||[]).some(x=>x.severity==="error"))throw new Error("Compilation failed");
+const c=o.contracts["SKYTest.sol"].SKYTest;
+fs.writeFileSync(path.join(root,"api/public/sky-artifact.json"),JSON.stringify({contractName:"SKYTest",chainId:11155111,compiler:solc.version(),abi:c.abi,bytecode:"0x"+c.evm.bytecode.object},null,2)+"\n");
+console.log("SKY contract compiled for Sepolia");

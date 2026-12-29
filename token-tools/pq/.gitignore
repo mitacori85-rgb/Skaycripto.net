@@ -1,0 +1,7 @@
+*.pem
+*.used
+private/
+credentials/
+challenge*.json
+proof*.json
+__pycache__/

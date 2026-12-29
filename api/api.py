@@ -22,7 +22,7 @@ from typing import Annotated
 from shield import Transfer, Rejected
 
 ROOT=Path(__file__).resolve().parent
-VERSION="0.4.1"
+VERSION="0.5.0"
 HEADER=APIKeyHeader(name="X-API-Key",auto_error=False)
 TEST_CHAINS={1337,31337,11155111}
 MAX_BODY=20000
@@ -164,15 +164,26 @@ def create_app(config_path=None,rpc=None,rate_limit=120):
         docs_url="/docs" if show_docs else None,redoc_url="/redoc" if show_docs else None,openapi_url="/openapi.json" if show_docs else None,
         description="Verificación criptográfica local y consultas de solo lectura a una red de pruebas. No firma ni transmite transacciones.")
     accepted_gate=RateGate(rate_limit); rejected_gate=RateGate(60)
-    def authenticate(key:Annotated[str|None,Depends(HEADER)]):
-        if not key or len(key)>200 or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(),key_hash):
-            rejected_gate.check()
-            raise HTTPException(401,"Clave API ausente o incorrecta")
-        accepted_gate.check()
-    protected=[Depends(authenticate)]
-
     from siwe_auth import install_siwe
-    install_siwe(app, os.getenv("SKAY_SIWE_ORIGIN", "https://skaycripto-api-staging.up.railway.app"), RateGate(60))
+    lookup_session = install_siwe(app, os.getenv("SKAY_SIWE_ORIGIN", "https://skaycripto-api-staging.up.railway.app"), RateGate(60))
+    personal_paths = frozenset({"/v1/status","/v1/network","/v1/sepolia/status","/v1/wallet"})
+    def authenticate(request:Request,key:Annotated[str|None,Depends(HEADER)]):
+        if key and len(key)<=200 and hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(),key_hash):
+            accepted_gate.check()
+            return
+        # A SIWE bearer is not a general API key. Only the privately configured
+        # watch wallet, on Sepolia, may use it for these exact GET endpoints.
+        if watch and chain==11155111 and request.method=="GET" and request.url.path in personal_paths:
+            try:
+                address,_expiry=lookup_session(request.headers.get("authorization"))
+                if hmac.compare_digest(address.lower(),watch.lower()):
+                    accepted_gate.check()
+                    return
+            except HTTPException as exc:
+                if exc.status_code!=401: raise
+        rejected_gate.check()
+        raise HTTPException(401,"Credencial API ausente o incorrecta")
+    protected=[Depends(authenticate)]
     app.add_middleware(RequestGuard)
     # Safe public status: only chain ID and latest block; do not disclose
     # configured wallet, API key hash, RPC URL or private configuration.
@@ -206,6 +217,14 @@ def create_app(config_path=None,rpc=None,rate_limit=120):
     def public_dashboard_js(): return FileResponse(ROOT/"public/status.js",media_type="application/javascript")
     @app.get("/public/status.css",include_in_schema=False)
     def public_dashboard_css(): return FileResponse(ROOT/"public/status.css",media_type="text/css")
+
+    @app.get("/tokens",include_in_schema=False)
+    def personal_tokens_page():
+        return FileResponse(ROOT/"public/tokens.html",headers={"Content-Security-Policy":"default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+    @app.get("/public/tokens.js",include_in_schema=False)
+    def personal_tokens_js(): return FileResponse(ROOT/"public/tokens.js",media_type="application/javascript")
+    @app.get("/public/sky-artifact.json",include_in_schema=False)
+    def sky_artifact(): return FileResponse(ROOT/"public/sky-artifact.json",media_type="application/json")
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request,exc):
