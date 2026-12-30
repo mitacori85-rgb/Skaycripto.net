@@ -11,9 +11,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from app import app, root, sepolia_status
 import web3_read  # registers read-only Sepolia routes on the reused app
-from etherscan_mcp import router as etherscan_router
+from etherscan_mcp import router as etherscan_router, v2_probe
 from beta_personal import router as personal_router, configured_owner
-from service_auth import service_router, token_active
+from service_auth import service_router, skayscan_router, token_active
 from workers_ai import router as workers_ai_router
 from claude_gateway import router as claude_router
 from sochain_read import router as sochain_router
@@ -228,6 +228,7 @@ async def service_wallet():
     return await web3_read.public_address(address)
 
 app.include_router(service_router(cached_status, service_wallet, collections))
+app.include_router(skayscan_router(cached_status, shield_status, v2_probe))
 
 @app.on_event("startup")
 async def service_bearer_startup_check():
