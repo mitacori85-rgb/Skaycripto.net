@@ -1,6 +1,7 @@
 """Etherscan MCP for the Sepolia lab only; no generic tool proxy or secrets in responses."""
 import asyncio
 import json
+import math
 import os
 import re
 import time
@@ -29,10 +30,41 @@ _budget_lock = asyncio.Lock()
 _window = {"since": 0.0, "calls": 0}
 _status_lock = asyncio.Lock()
 _status_cache = {"until": 0.0, "data": None}
+# Provider quota is separate from our local per-minute budget. No retries during cooldown.
+_cooldown = {}
 
 
 def unavailable():
-    return HTTPException(503, "Etherscan MCP no disponible o límite de acceso alcanzado")
+    return HTTPException(503, "Etherscan MCP no disponible o respuesta inválida")
+
+
+class ProviderLimit(HTTPException):
+    """A verified provider-side quota, not a transport outage."""
+    def __init__(self, scope="unknown", retry_after=None):
+        self.scope = scope if scope in ("hourly", "daily", "unknown") else "unknown"
+        default = {"hourly": 3600, "daily": 86400, "unknown": 60}[self.scope]
+        self.wait = max(1, min(86400, retry_after if type(retry_after) is int else default))
+        super().__init__(429, detail={"code": "etherscan_rate_limited",
+            "scope": self.scope, "retry_after_seconds": self.wait,
+            "fallback_endpoint": "/sepolia/status"},
+            headers={"Retry-After": str(self.wait)})
+
+
+def quota_from_data(data):
+    if isinstance(data, dict) and isinstance(data.get("details"), dict):
+        details = data["details"]
+        if str(details.get("httpStatus")) == "429":
+            raise ProviderLimit(details.get("rateLimitScope", "unknown"))
+
+
+def cooldown(mode):
+    item = _cooldown.get(mode)
+    if item:
+        remaining = math.ceil(item[0] - time.monotonic())
+        if remaining > 0:
+            return ProviderLimit(item[1], remaining)
+        _cooldown.pop(mode, None)
+    return None
 
 
 def configuration():
@@ -99,6 +131,9 @@ class Mcp:
             self.next_id += 1
             body["id"] = self.next_id
         async with self.client.stream("POST", self.url, headers=self.headers, json=body) as res:
+            if res.status_code == 429:
+                retry = res.headers.get("Retry-After", "")
+                raise ProviderLimit(retry_after=int(retry) if retry.isascii() and retry.isdigit() and len(retry) <= 6 else None)
             res.raise_for_status()
             if method == "initialize":
                 session = res.headers.get("Mcp-Session-Id")
@@ -133,8 +168,8 @@ class Mcp:
             raise ValueError("forbidden tool")
         args = {} if name == "get_supported_chains" else {**params, "chainid": str(CHAIN_ID)}
         result = await self.send("tools/call", {"name": name, "arguments": args})
-        if result.get("isError"):
-            raise ValueError("tool failed")
+        # MCP tool errors can carry an upstream HTTP 429 in JSON text even
+        # when the transport HTTP status is 200. Never expose raw provider text.
         structured = result.get("structuredContent", {})
         if isinstance(structured, dict) and isinstance(structured.get("data"), dict):
             data = structured["data"]
@@ -143,7 +178,8 @@ class Mcp:
             if not isinstance(content, list) or len(content) != 1 or content[0].get("type") != "text":
                 raise ValueError("unexpected content")
             data = json.loads(content[0]["text"])
-        if not isinstance(data, dict) or data.get("ok") is not True or "result" not in data:
+        quota_from_data(data)
+        if result.get("isError") or not isinstance(data, dict) or data.get("ok") is not True or "result" not in data:
             raise ValueError("tool failed")
         # Etherscan reports some empty histories as status=0 with an explicit empty list.
         if str(data.get("status", "1")) != "1" and data["result"] != []:
@@ -153,22 +189,33 @@ class Mcp:
 
 async def run_tools(calls):
     mode, url, headers = configuration()
-    await reserve()
+    limited = cooldown(mode)
+    if limited:
+        raise limited
     try:
         async with asyncio.timeout(22):
             async with _slot:
-                async with httpx.AsyncClient(timeout=7, follow_redirects=False) as client:
-                    mcp = Mcp(client, url, headers)
-                    await mcp.initialize()
-                    try:
-                        results = [await mcp.tool(name, args) for name, args in calls]
-                    finally:
-                        if "Mcp-Session-Id" in mcp.headers:
-                            try:
-                                await client.delete(url, headers=mcp.headers, timeout=2)
-                            except httpx.HTTPError:
-                                pass
-                    return mode, results
+                limited = cooldown(mode)
+                if limited:
+                    raise limited
+                await reserve()
+                try:
+                    async with httpx.AsyncClient(timeout=7, follow_redirects=False) as client:
+                        mcp = Mcp(client, url, headers)
+                        try:
+                            await mcp.initialize()
+                            results = [await mcp.tool(name, args) for name, args in calls]
+                        finally:
+                            if "Mcp-Session-Id" in mcp.headers:
+                                try:
+                                    await client.delete(url, headers=mcp.headers, timeout=2)
+                                except httpx.HTTPError:
+                                    pass
+                        return mode, results
+                except ProviderLimit as exc:
+                    _cooldown[mode] = (time.monotonic()+exc.wait, exc.scope)
+                    _status_cache.update(until=0, data=None, mode=mode)
+                    raise
     except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
         raise unavailable() from None
 
@@ -183,10 +230,20 @@ async def query(name, params):
     return envelope(mode, tool=name, result=values[0])
 
 
+def limited_status(mode, exc):
+    return envelope(mode, connected=False, state="rate_limited", sepolia_supported=None,
+                    live_balance_probe=False, rate_limit_scope=exc.scope,
+                    retry_after_seconds=exc.wait, checked_at=int(time.time()),
+                    fallback_endpoint="/sepolia/status", tools=sorted(TOOLS))
+
+
 @router.get("/status")
 async def status():
     mode, _, _ = configuration()
     async with _status_lock:
+        limited = cooldown(mode)
+        if limited:
+            return limited_status(mode, limited)
         if _status_cache["until"] > time.monotonic() and _status_cache.get("mode") == mode:
             if _status_cache["data"] is None:
                 raise unavailable()
@@ -202,8 +259,10 @@ async def status():
                 isinstance(c, dict) and str(c.get("chainid")) == str(CHAIN_ID) for c in chains
             ) or not isinstance(balance, str) or not re.fullmatch(r"[0-9]{1,78}", balance):
                 raise unavailable()
-            data = envelope(selected, connected=True, sepolia_supported=True, live_balance_probe=True,
+            data = envelope(selected, connected=True, state="connected", sepolia_supported=True, live_balance_probe=True,
                             checked_at=int(time.time()), tools=sorted(TOOLS))
+        except ProviderLimit as exc:
+            return limited_status(mode, exc)
         except HTTPException as exc:
             if exc.status_code != 429:
                 _status_cache.update(until=time.monotonic()+15, data=None, mode=mode)
@@ -267,3 +326,4 @@ async def logs(address: Address, start: Annotated[int, Query(ge=0, le=10**10)],
         raise HTTPException(422, "Rango máximo de 5000 bloques")
     return await query("get_logs", {"address": address, "fromblock": start, "toblock": end,
                      "page": 1, "offset": limit})
+
