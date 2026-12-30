@@ -68,3 +68,32 @@ def service_router(network, wallet, collections):
         return collections()
 
     return router
+
+def skayscan_router(network, shield, probe):
+    """Branded private API; reuse the existing expiring read-only service bearer."""
+    router = APIRouter(prefix="/v1/skayscan", tags=["SkayScan · Sepolia"],
+                       dependencies=[Depends(require_read_token)])
+
+    @router.get("/status")
+    def status():
+        enabled = os.getenv("ETHERSCAN_V2_ENABLED", "false").lower() == "true"
+        configured = bool(re.fullmatch(r"[A-Za-z0-9_-]{8,128}", os.getenv("ETHERSCAN_API_KEY", "")))
+        return {"service": "SkayScan", "chain_id": 11155111, "network": "sepolia",
+                "read_only": True, "broadcast_enabled": False,
+                "provider": "etherscan-v2", "provider_state": (
+                    "disabled" if not enabled else "configured_unverified" if configured else "missing_key"),
+                "provider_connected": False, "quantum_shield": "experimental-off-chain"}
+
+    @router.get("/network")
+    async def network_status():
+        return {"service": "SkayScan", **await network()}
+
+    @router.get("/block/latest")
+    async def latest_block():
+        return {"service": "SkayScan", **await probe()}
+
+    @router.get("/shield")
+    def shield_status():
+        return {"service": "SkayScan", **shield()}
+
+    return router

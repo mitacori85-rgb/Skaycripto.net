@@ -3,10 +3,10 @@ import os
 import secrets
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from service_auth import service_router
+from service_auth import service_router, skayscan_router
 
 async def network():
     return {"chain_id":11155111,"read_only":True}
@@ -25,6 +25,8 @@ class ServiceAuthTests(unittest.TestCase):
         self.addCleanup(self.env.stop)
         app=FastAPI()
         app.include_router(service_router(network,wallet,collections))
+        self.probe=AsyncMock(return_value={"provider":"etherscan-v2","chain_id":11155111,"state":"connected","block_number":42,"read_only":True})
+        app.include_router(skayscan_router(network,lambda:{"mode":"experimental-off-chain","broadcast":False,"real_funds":False},self.probe))
         self.client=TestClient(app)
         self.addCleanup(self.client.close)
         self.headers={"Authorization":"Bearer "+self.token}
