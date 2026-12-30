@@ -327,3 +327,70 @@ async def logs(address: Address, start: Annotated[int, Query(ge=0, le=10**10)],
     return await query("get_logs", {"address": address, "fromblock": start, "toblock": end,
                      "page": 1, "offset": limit})
 
+# REST API V2 is separate from MCP. Explicit opt-in; no automatic paid fallback.
+V2_URL = "https://api.etherscan.io/v2/api"
+
+async def v2_block_number(client, key):
+    # Fixed endpoint/action/chain; callers cannot override any query parameter.
+    params = {"chainid": str(CHAIN_ID), "module": "proxy",
+              "action": "eth_blockNumber", "apikey": key}
+    try:
+        async with client.stream("GET", V2_URL, params=params) as res:
+            if res.status_code == 429:
+                retry = res.headers.get("Retry-After", "")
+                raise ProviderLimit(retry_after=int(retry) if retry.isascii() and retry.isdigit() and len(retry) <= 6 else None)
+            res.raise_for_status()
+            raw = bytearray()
+            async for chunk in res.aiter_bytes():
+                raw.extend(chunk)
+                if len(raw) > MAX_BYTES:
+                    raise ValueError("response too large")
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError("invalid response")
+        result = data.get("result")
+        if str(data.get("status")) == "0" and isinstance(result, str) and "rate limit" in result.lower():
+            raise ProviderLimit()
+        if ("error" in data or str(data.get("status")) == "0" or
+            data.get("jsonrpc") != "2.0" or not isinstance(result, str) or
+            not re.fullmatch(r"0x[0-9a-fA-F]{1,16}", result)):
+            raise ValueError("invalid block")
+        block = int(result, 16)
+        if block <= 0:
+            raise ValueError("invalid block")
+        return block
+    except (httpx.HTTPError, ValueError, TypeError, TimeoutError):
+        # Never return the upstream body, request URL or API key.
+        raise HTTPException(503, "Etherscan V2 no disponible o respuesta inválida") from None
+
+
+@router.get("/v2/status")
+async def v2_status(authorization: AuthHeader = None):
+    authenticated(authorization)
+    if os.getenv("ETHERSCAN_V2_ENABLED", "false").lower() != "true":
+        return {"provider": "etherscan-v2", "chain_id": CHAIN_ID, "network": "sepolia",
+                "state": "disabled", "connected": False, "read_only": True}
+    key = os.getenv("ETHERSCAN_API_KEY", "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", key):
+        raise HTTPException(503, "Etherscan V2 no configurado")
+    async with _slot:
+        limited = cooldown("rest-v2")
+        if limited:
+            raise limited
+        await reserve()
+        try:
+            # V2 uses a query-string key: avoid logging request URLs.
+            import logging
+            logging.getLogger("httpx").setLevel(logging.WARNING)
+            logging.getLogger("httpcore").setLevel(logging.WARNING)
+            async with asyncio.timeout(10):
+                async with httpx.AsyncClient(timeout=7, follow_redirects=False) as client:
+                    block = await v2_block_number(client, key)
+        except ProviderLimit as exc:
+            _cooldown["rest-v2"] = (time.monotonic()+exc.wait, exc.scope)
+            raise
+        except TimeoutError:
+            raise HTTPException(503, "Etherscan V2 no disponible") from None
+    return {"provider": "etherscan-v2", "chain_id": CHAIN_ID, "network": "sepolia",
+            "state": "connected", "connected": True, "read_only": True,
+            "block_number": block, "checked_at": int(time.time())}
