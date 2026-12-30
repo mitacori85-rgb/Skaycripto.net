@@ -367,6 +367,11 @@ async def v2_block_number(client, key):
 @router.get("/v2/status")
 async def v2_status(authorization: AuthHeader = None):
     authenticated(authorization)
+    return await v2_probe()
+
+
+async def v2_probe():
+    """Internal probe; only call from a route with verified authentication."""
     if os.getenv("ETHERSCAN_V2_ENABLED", "false").lower() != "true":
         return {"provider": "etherscan-v2", "chain_id": CHAIN_ID, "network": "sepolia",
                 "state": "disabled", "connected": False, "read_only": True}
