@@ -19,6 +19,7 @@ RECEIPT = {"transactionHash":TX,"blockNumber":"0x2a","from":ADDRESS,"to":None,"s
 
 class Web3Tests(unittest.TestCase):
     def setUp(self):
+        app.middleware_stack = None  # Isolate process-local rate limits between tests.
         self.client = TestClient(app)
         self.wallet = Account.create()
     def auth(self, origin=None):

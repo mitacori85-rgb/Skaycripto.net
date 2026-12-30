@@ -16,7 +16,7 @@ async function query(id,output,fn,requiresAuth=false){
   const b=el(id), previous=token, version=(queryVersions.get(output)||0)+1;
   queryVersions.set(output,version);
   const current=()=>queryVersions.get(output)===version&&(!requiresAuth||token===previous);
-  b.disabled=true;put(output,"Consultando Sepolia…");
+  b.disabled=true;put(output,"Consultando…");
   try{
     const data=await fn();
     if(current())put(output,JSON.stringify(data,null,2));
@@ -72,3 +72,5 @@ el("mcp-query").addEventListener("click",()=>query("mcp-query","mcp-result",()=>
   if(!Object.hasOwn(routes,kind))throw Error("Consulta inválida.");
   return call(mcpBase+routes[kind],undefined,token);
 },true));
+
+el("sochain-check").addEventListener("click",()=>query("sochain-check","sochain-result",()=>call("/beta/sochain/"+el("sochain-mode").value+"/network/"+el("sochain-net").value)));

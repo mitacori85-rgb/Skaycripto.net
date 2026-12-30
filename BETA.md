@@ -95,3 +95,17 @@ timeout. No se reenvían credenciales de usuario. Los resultados son datos no
 confiables para interpretación, no certificaciones ni asesoría financiera.
 Etherscan complementa el RPC y permanece independiente del Quantum Shield
 experimental; no firma, no emite transacciones y no custodia fondos.
+
+## Beta 0.6.10 — SoChain REST y MCP (staging)
+
+La rama activa de Railway es `feature/claude-gateway-staging`. Se conserva Sepolia, SIWE, Etherscan, Quantum Shield experimental y los módulos previos. SoChain consulta redes UTXO distintas de Ethereum, no reemplaza el RPC de Sepolia.
+
+- `GET /beta/sochain/networks`: redes, herramientas y modo.
+- `GET /beta/sochain/{transport}/network/{network}`: conectividad real, altura y hash de bloque; público, caché de 60 segundos.
+- `GET /beta/sochain/{transport}/balance/{network}/{address}`: saldo de dirección pública.
+- `GET /beta/sochain/{transport}/block/{network}/{block}`: altura o hash de bloque.
+- `GET /beta/sochain/{transport}/transaction/{network}/{tx_hash}`: estado de transacción.
+
+Los últimos tres requieren sesión SIWE; la sesión no se reenvía a SoChain. Selecciona `rest` o `mcp`; redes BTC, LTC, DOGE, ZEC y BTCTEST, LTCTEST, DOGETEST, ZECTEST (Zcash transparente). La UI inicia en BTCTEST. Acceso exclusivamente keyless, sin cuenta, clave API, compras o modo autenticado; no se aceptan URLs ni herramientas arbitrarias, envíos o firmas. Las redes principales son consultas públicas, no transacciones. Se contabilizan hasta 16 solicitudes upstream/minuto y 240/día por proceso (incluyendo hasta cuatro por operación MCP); una instancia, reinicio reinicia el contador. Sin reintentos automáticos. Respuestas limitadas a 512 KB. Si se agota la cuota o el proveedor falla, se devuelve 429 o 503, sin migrar a pago.
+
+Pruebas: `python -m unittest -v test_sochain`. Documentación del proveedor: https://sochain.com/agents y https://sochain.com/api.
