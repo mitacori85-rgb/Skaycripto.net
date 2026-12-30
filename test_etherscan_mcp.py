@@ -108,3 +108,64 @@ class McpRoutesTests(unittest.TestCase):
             self.assertTrue(r.json()["live_balance_probe"])
         with patch("etherscan_mcp._status_cache", {"until":0,"data":None}), patch.dict(os.environ,{"ETHERSCAN_MCP_MODE":"keyless"}), patch("etherscan_mcp.run_tools",new_callable=AsyncMock,return_value=("keyless",[{"result":[{"chainid":"1"}]},"123"])):
             self.assertEqual(self.client.get(self.base+"/status").status_code,503)
+
+
+class ProviderLimitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_tool_http_200_with_hourly_quota(self):
+        from etherscan_mcp import ProviderLimit
+        data = {"ok":False,"error":"private upstream text","details":{"httpStatus":429,"rateLimitScope":"hourly"}}
+        def reply(req):
+            body=json.loads(req.content)
+            return httpx.Response(200,json={"jsonrpc":"2.0","id":body["id"],"result":{
+                "isError":True,"content":[{"type":"text","text":json.dumps(data)}]}})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as c:
+            with self.assertRaises(ProviderLimit) as cm:
+                await Mcp(c,KEYLESS,{}).tool("get_native_balance",{"address":ADDRESS})
+        self.assertEqual(cm.exception.status_code,429)
+        self.assertEqual(cm.exception.headers["Retry-After"],"3600")
+        self.assertNotIn("private upstream text",str(cm.exception.detail))
+
+    async def test_http_429_retry_after(self):
+        from etherscan_mcp import ProviderLimit
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda req:httpx.Response(429,headers={"Retry-After":"120"}))) as c:
+            with self.assertRaises(ProviderLimit) as cm:
+                await Mcp(c,KEYLESS,{}).initialize()
+        self.assertEqual(cm.exception.wait,120)
+
+    async def test_cooldown_suppresses_repeat_calls(self):
+        import asyncio
+        import etherscan_mcp as e
+        c=AsyncMock()
+        c.initialize=AsyncMock()
+        c.tool=AsyncMock(side_effect=e.ProviderLimit("hourly"))
+        with patch.object(e,"Mcp",return_value=c),patch.object(e,"_slot",asyncio.Semaphore(1)),\
+             patch.object(e,"_cooldown",{}),patch.object(e,"_status_cache",{"until":0,"data":None}),\
+             patch.object(e,"reserve",new_callable=AsyncMock),patch.dict(os.environ,{"ETHERSCAN_MCP_MODE":"keyless"}):
+            for _ in range(2):
+                with self.assertRaises(e.ProviderLimit):
+                    await e.run_tools([("get_native_balance",{"address":ADDRESS})])
+            c.tool.assert_awaited_once()
+            status=await e.status()
+            self.assertEqual(status["state"],"rate_limited")
+            self.assertFalse(status["connected"])
+            self.assertEqual(status["fallback_endpoint"],"/sepolia/status")
+            self.assertGreater(status["retry_after_seconds"],0)
+
+class ProviderLimitRoutes(unittest.TestCase):
+    def test_status_and_data_error_semantics(self):
+        import etherscan_mcp as e
+        c=TestClient(app)
+        with patch.object(e,"_cooldown",{}),patch.object(e,"_status_cache",{"until":0,"data":None}),\
+             patch.object(e,"run_tools",new_callable=AsyncMock,side_effect=e.ProviderLimit("hourly")),\
+             patch.dict(os.environ,{"ETHERSCAN_MCP_MODE":"keyless"}):
+            response=c.get("/beta/web3/etherscan/status")
+            self.assertEqual(response.status_code,200)
+            self.assertFalse(response.json()["connected"])
+            self.assertFalse(response.json()["live_balance_probe"])
+            self.assertEqual(response.json()["rate_limit_scope"],"hourly")
+            with patch.object(e,"authenticated"):
+                response=c.get("/beta/web3/etherscan/balance/"+ADDRESS)
+                self.assertEqual(response.status_code,429)
+                self.assertEqual(response.headers["Retry-After"],"3600")
+                self.assertEqual(response.json()["detail"]["code"],"etherscan_rate_limited")
