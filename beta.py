@@ -1,5 +1,7 @@
 """Beta pública de pruebas. Reutiliza SIWE, RPC y Quantum Shield del repositorio."""
 import asyncio
+import os
+import httpx
 import time
 from pathlib import Path
 from threading import Lock
@@ -9,17 +11,26 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from app import app, root, sepolia_status
 import web3_read  # registers read-only Sepolia routes on the reused app
-from etherscan_mcp import router as etherscan_router
-from beta_personal import router as personal_router
+from etherscan_mcp import router as etherscan_router, v2_probe
+from beta_personal import router as personal_router, configured_owner
+from service_auth import service_router, skayscan_router, token_active
 from workers_ai import router as workers_ai_router
+from claude_gateway import router as claude_router
+from sochain_read import router as sochain_router
+from x402_sim import router as x402_router
+from bounty import router as bounty_router
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
 app.title = "Skaycripto Beta"
-app.version = "0.6.7-beta"
+app.version = "0.6.10-beta"
 app.include_router(etherscan_router)
 app.include_router(personal_router)
 app.include_router(workers_ai_router)
+app.include_router(claude_router)
+app.include_router(sochain_router)
+app.include_router(x402_router)
+app.include_router(bounty_router)
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
@@ -32,6 +43,10 @@ class Guard:
         self.count = 0
         self.read_start = time.monotonic()
         self.read_count = 0
+        self.x402_start = time.monotonic()
+        self.x402_count = 0
+        self.bounty_start = time.monotonic()
+        self.bounty_count = 0
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
@@ -44,6 +59,24 @@ class Guard:
                 blocked = self.count > 120
             if blocked:
                 return await JSONResponse({"detail":"Intenta nuevamente en un minuto"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
+        if scope["path"].startswith("/beta/x402/") and scope["method"] == "POST":
+            with self.lock:
+                now = time.monotonic()
+                if now - self.x402_start >= 60:
+                    self.x402_start, self.x402_count = now, 0
+                self.x402_count += 1
+                blocked = self.x402_count > 60
+            if blocked:
+                return await JSONResponse({"detail":"Límite de simulaciones de prueba"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
+        if scope["path"].startswith("/beta/bounty/"):
+            with self.lock:
+                now = time.monotonic()
+                if now - self.bounty_start >= 60:
+                    self.bounty_start, self.bounty_count = now, 0
+                self.bounty_count += 1
+                blocked = self.bounty_count > 90
+            if blocked:
+                return await JSONResponse({"detail":"Límite de solicitudes de Bounty"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
         if scope["path"].startswith(("/beta/web3/", "/v1/")):
             with self.lock:
                 now = time.monotonic()
@@ -183,4 +216,50 @@ def shield_status():
     return {"mode":"experimental-off-chain","algorithms":["ECDSA-secp256k1","ML-DSA-65"],
             "valid":valid,"tamper_rejected":tamper,"replay_rejected":replay,
             "broadcast":False,"real_funds":False}
+
+
+
+# Static service token grants only these explicit read routes; never establishes
+# a SIWE wallet session, invokes AI, signs, or broadcasts.
+async def service_wallet():
+    address = configured_owner()
+    if address is None:
+        raise HTTPException(503, "Cartera de consulta Sepolia no configurada")
+    return await web3_read.public_address(address)
+
+app.include_router(service_router(cached_status, service_wallet, collections))
+app.include_router(skayscan_router(cached_status, shield_status, v2_probe))
+
+@app.on_event("startup")
+async def service_bearer_startup_check():
+    token = os.getenv("SKAYCRIPTO_API_TOKEN", "")
+    if not token or not token_active():
+        # Expiry disables private service routes without taking down public health/Sepolia.
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://internal") as client:
+            response = await client.get("/v1/service/status",
+                                        headers={"Authorization": "Bearer " + token})
+            if response.status_code != 401:
+                raise RuntimeError("Inactive service credential accepted")
+        print("SKAY_BEARER INACTIVE: credential missing, expired or improperly configured; private routes denied", flush=True)
+        return
+    # In-process HTTP checks, no upstream calls and no credential output.
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://internal") as client:
+            valid = {"Authorization": "Bearer " + token}
+            wrong = {"Authorization": "Bearer invalid"}
+            checks = (
+                (await client.get("/v1/service/status", headers=valid)).status_code == 200,
+                (await client.get("/v1/service/status")).status_code == 401,
+                (await client.get("/v1/service/status", headers=wrong)).status_code == 401,
+                (await client.post("/v1/service/status", headers=valid)).status_code == 405,
+                (await client.get("/auth/me", headers=valid)).status_code == 401,
+                (await client.get("/v1/service/collections", headers=valid)).json().get("market_data") is False,
+            )
+            if not all(checks):
+                raise RuntimeError("Service Bearer startup check failed")
+    except Exception:
+        raise RuntimeError("Service Bearer startup check failed") from None
+    print("SKAY_BEARER PASS: correct credential accepted; missing/invalid rejected; writes and SIWE denied; collections simulated; expiration enforced", flush=True)
 

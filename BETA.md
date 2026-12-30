@@ -95,3 +95,41 @@ timeout. No se reenvían credenciales de usuario. Los resultados son datos no
 confiables para interpretación, no certificaciones ni asesoría financiera.
 Etherscan complementa el RPC y permanece independiente del Quantum Shield
 experimental; no firma, no emite transacciones y no custodia fondos.
+
+## Beta 0.6.10 — SoChain REST y MCP (staging)
+
+La rama activa de Railway es `feature/claude-gateway-staging`. Se conserva Sepolia, SIWE, Etherscan, Quantum Shield experimental y los módulos previos. SoChain consulta redes UTXO distintas de Ethereum, no reemplaza el RPC de Sepolia.
+
+- `GET /beta/sochain/networks`: redes, herramientas y modo.
+- `GET /beta/sochain/{transport}/network/{network}`: conectividad real, altura y hash de bloque; público, caché de 60 segundos.
+- `GET /beta/sochain/{transport}/balance/{network}/{address}`: saldo de dirección pública.
+- `GET /beta/sochain/{transport}/block/{network}/{block}`: altura o hash de bloque.
+- `GET /beta/sochain/{transport}/transaction/{network}/{tx_hash}`: estado de transacción.
+
+Los últimos tres requieren sesión SIWE; la sesión no se reenvía a SoChain. Selecciona `rest` o `mcp`; redes BTC, LTC, DOGE, ZEC y BTCTEST, LTCTEST, DOGETEST, ZECTEST (Zcash transparente). La UI inicia en BTCTEST. Acceso exclusivamente keyless, sin cuenta, clave API, compras o modo autenticado; no se aceptan URLs ni herramientas arbitrarias, envíos o firmas. Las redes principales son consultas públicas, no transacciones. Se contabilizan hasta 16 solicitudes upstream/minuto y 240/día por proceso (incluyendo hasta cuatro por operación MCP); una instancia, reinicio reinicia el contador. Sin reintentos automáticos. Respuestas limitadas a 512 KB. Si se agota la cuota o el proveedor falla, se devuelve 429 o 503, sin migrar a pago.
+
+Pruebas: `python -m unittest -v test_sochain`. Documentación del proveedor: https://sochain.com/agents y https://sochain.com/api.
+
+
+### Etherscan: manejo de cuota del proveedor
+
+Un error MCP con `details.httpStatus=429` o un HTTP 429 real activa una pausa preventiva por modo (una hora para cuota horaria, 24 horas para cuota diaria y un minuto para cuota desconocida, respetando un Retry-After numérico válido). No se repiten consultas durante esa pausa. El endpoint de estado responde HTTP 200 con `state=rate_limited`, `connected=false`, `live_balance_probe=false` y `retry_after_seconds`; los endpoints de datos responden 429 con Retry-After. Una respuesta inválida o fallo real mantiene HTTP 503. No se confunde el RPC de Sepolia con Etherscan; el explorador existente sigue disponible mediante `/sepolia/status` y las rutas de lectura de Sepolia. El contador se mantiene por proceso y se reinicia al reiniciar la instancia. No se cambian claves ni planes de pago.
+
+### Corrección REST Etherscan API V2 para Sepolia
+
+MCP y REST V2 son conectores distintos. MCP ya fuerza `chainid="11155111"` en las herramientas que consultan la cadena. La nueva consulta REST de solo lectura usa exclusivamente `GET https://api.etherscan.io/v2/api` con `chainid=11155111`, `module=proxy`, `action=eth_blockNumber` y la clave privada de entorno `ETHERSCAN_API_KEY`. No recibe parámetros arbitrarios ni escribe en cadena.
+
+Ruta `GET /beta/web3/etherscan/v2/status`: sesión SIWE requerida, deshabilitada por defecto (`ETHERSCAN_V2_ENABLED=false`), sin llamadas al proveedor mientras esté deshabilitada. Solo habilitar con una clave que tenga acceso gratuito confirmado a Sepolia y al endpoint, sin comprar créditos. Las consultas están limitadas por el mismo presupuesto local de MCP, no hay reintentos automáticos, los HTTP 429 respetan la pausa y las respuestas no contienen la clave ni el texto upstream. No hay fallback a un plan pagado. El RPC de Sepolia y Quantum Shield experimental siguen independientes.
+
+Pruebas sin red ni fondos: `python -m unittest -v test_etherscan_mcp` y `python -m unittest -v test_web3_read`. Ambas son obligatorias en Dockerfile.beta junto con las suites existentes. Las pruebas REST usan httpx.MockTransport; la firma híbrida es local y no representa protección de MetaMask en cadena.
+
+### SkayScan API personalizada (staging)
+
+Prefijo privado `/v1/skayscan`, exclusivamente GET con el Bearer de servicio existente (`SKAYCRIPTO_API_TOKEN`, expiración `SKAYCRIPTO_API_TOKEN_EXPIRES_AT`). No se rota la credencial existente ni se reenvía a terceros. Los límites globales y el presupuesto/cooldown de Etherscan V2 continúan aplicándose.
+
+- `/status`: configuración y marca sin llamadas externas ni secretos.
+- `/network`: estado del RPC Sepolia, con verificación de cadena.
+- `/block/latest`: consulta Etherscan V2, fija exclusivamente Sepolia; devuelve estado deshabilitado sin llamar al proveedor hasta configurar la clave y habilitar el modo.
+- `/shield`: demostración criptográfica experimental fuera de cadena, sin fondos ni emisión de transacciones.
+
+La clave Etherscan debe ser creada por el titular en su portal oficial, agregada a Railway de forma privada como `ETHERSCAN_API_KEY`, y su plan gratuito confirmado antes de establecer `ETHERSCAN_V2_ENABLED=true`. No representa una nueva clave oficial de Etherscan ni una red independiente. La prueba local del router utiliza una credencial efímera y proveedores simulados; la suite existente de Docker incluye estas regresiones.

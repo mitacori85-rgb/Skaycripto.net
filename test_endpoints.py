@@ -164,6 +164,6 @@ class EndpointTests(unittest.TestCase):
             self.assertEqual(legacy.status_code,200)
             for key in ("chain_id","block_number","checked_at","connected","read_only"):
                 self.assertEqual(legacy.json()[key],base.json()[key])
-            self.assertEqual(legacy.json()["version"],"0.6.7-beta")
+            self.assertEqual(legacy.json()["version"],"0.6.10-beta")
             self.assertNotIn("rpc_url",legacy.json())
             read.assert_awaited_once_with("eth_blockNumber",[])
