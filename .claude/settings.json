@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "defaultMode": "plan",
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./**/*.sqlite3)",
+      "Read(./**/credentials/**)",
+      "Read(./.claude/settings.local.json)",
+      "Bash(git push *)",
+      "Bash(railway up *)",
+      "Bash(railway redeploy *)",
+      "Bash(gh pr merge *)"
+    ]
+  },
+  "enableAllProjectMcpServers": false
+}

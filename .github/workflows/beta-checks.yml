@@ -2,9 +2,9 @@ name: Beta checks (Sepolia read-only)
 
 on:
   push:
-    branches: [beta-launch]
+    branches: [beta-launch, feature/claude-gateway-staging]
   pull_request:
-    branches: [beta-launch]
+    branches: [beta-launch, feature/claude-gateway-staging]
   workflow_dispatch:
 
 permissions:
@@ -34,11 +34,6 @@ jobs:
         with:
           node-version: '22'
       - name: Install pinned direct dependencies
-        run: python -m pip install -r requirements.txt cryptography==50.0.0
-      - name: Offline regression suite
-        run: python -m unittest -v test_beta test_auth test_web3_read test_status test_endpoints test_etherscan_mcp test_tokens_page
-      - name: JavaScript syntax
-        run: |
-          node --check beta.js
-          node --check api/public/tokens.js
-          node test_tokens_wallet.cjs
+        run: python -m pip install -r api/requirements.txt
+      - name: Isolated offline regression suite
+        run: python scripts/run_offline_checks.py

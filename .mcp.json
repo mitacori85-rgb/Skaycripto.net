@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "skaycripto-audit": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "scripts/skay_mcp.py"
+      ]
+    }
+  }
+}

@@ -6,3 +6,11 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+
+# Local Claude settings and sensitive local credentials
+.claude/settings.local.json
+*.pem
+*.key
+*.sqlite3
+*.sqlite3-*
+credentials/
