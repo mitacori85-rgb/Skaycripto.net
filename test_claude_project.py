@@ -42,6 +42,11 @@ class ClaudeProjectTests(unittest.TestCase):
         self.assertEqual(audit["configured_chain_id"], 11155111)
         self.assertFalse(audit["live_connectivity_verified"])
         self.assertFalse(audit["network_calls"])
+        self.assertEqual(audit["network_profile"]["name"], "SkayScan")
+        self.assertFalse(audit["network_profile"]["independent_chain"])
+        self.assertTrue(audit["network_profile"]["read_only"])
+        self.assertFalse(audit["network_profile"]["broadcast_enabled"])
+        self.assertTrue(audit["components"]["skayscan"]["files_present"])
         self.assertTrue(all(c["files_present"] for c in audit["components"].values()))
         for item in data[3:]:
             self.assertIn("error", item)
