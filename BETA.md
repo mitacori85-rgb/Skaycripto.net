@@ -114,3 +114,11 @@ Pruebas: `python -m unittest -v test_sochain`. Documentación del proveedor: htt
 ### Etherscan: manejo de cuota del proveedor
 
 Un error MCP con `details.httpStatus=429` o un HTTP 429 real activa una pausa preventiva por modo (una hora para cuota horaria, 24 horas para cuota diaria y un minuto para cuota desconocida, respetando un Retry-After numérico válido). No se repiten consultas durante esa pausa. El endpoint de estado responde HTTP 200 con `state=rate_limited`, `connected=false`, `live_balance_probe=false` y `retry_after_seconds`; los endpoints de datos responden 429 con Retry-After. Una respuesta inválida o fallo real mantiene HTTP 503. No se confunde el RPC de Sepolia con Etherscan; el explorador existente sigue disponible mediante `/sepolia/status` y las rutas de lectura de Sepolia. El contador se mantiene por proceso y se reinicia al reiniciar la instancia. No se cambian claves ni planes de pago.
+
+### Corrección REST Etherscan API V2 para Sepolia
+
+MCP y REST V2 son conectores distintos. MCP ya fuerza `chainid="11155111"` en las herramientas que consultan la cadena. La nueva consulta REST de solo lectura usa exclusivamente `GET https://api.etherscan.io/v2/api` con `chainid=11155111`, `module=proxy`, `action=eth_blockNumber` y la clave privada de entorno `ETHERSCAN_API_KEY`. No recibe parámetros arbitrarios ni escribe en cadena.
+
+Ruta `GET /beta/web3/etherscan/v2/status`: sesión SIWE requerida, deshabilitada por defecto (`ETHERSCAN_V2_ENABLED=false`), sin llamadas al proveedor mientras esté deshabilitada. Solo habilitar con una clave que tenga acceso gratuito confirmado a Sepolia y al endpoint, sin comprar créditos. Las consultas están limitadas por el mismo presupuesto local de MCP, no hay reintentos automáticos, los HTTP 429 respetan la pausa y las respuestas no contienen la clave ni el texto upstream. No hay fallback a un plan pagado. El RPC de Sepolia y Quantum Shield experimental siguen independientes.
+
+Pruebas sin red ni fondos: `python -m unittest -v test_etherscan_mcp` y `python -m unittest -v test_web3_read`. Ambas son obligatorias en Dockerfile.beta junto con las suites existentes. Las pruebas REST usan httpx.MockTransport; la firma híbrida es local y no representa protección de MetaMask en cadena.
