@@ -18,6 +18,7 @@ from workers_ai import router as workers_ai_router
 from claude_gateway import router as claude_router
 from sochain_read import router as sochain_router
 from x402_sim import router as x402_router
+from bounty import router as bounty_router
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
@@ -29,6 +30,7 @@ app.include_router(workers_ai_router)
 app.include_router(claude_router)
 app.include_router(sochain_router)
 app.include_router(x402_router)
+app.include_router(bounty_router)
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
@@ -43,6 +45,8 @@ class Guard:
         self.read_count = 0
         self.x402_start = time.monotonic()
         self.x402_count = 0
+        self.bounty_start = time.monotonic()
+        self.bounty_count = 0
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
@@ -64,6 +68,15 @@ class Guard:
                 blocked = self.x402_count > 60
             if blocked:
                 return await JSONResponse({"detail":"Límite de simulaciones de prueba"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
+        if scope["path"].startswith("/beta/bounty/"):
+            with self.lock:
+                now = time.monotonic()
+                if now - self.bounty_start >= 60:
+                    self.bounty_start, self.bounty_count = now, 0
+                self.bounty_count += 1
+                blocked = self.bounty_count > 90
+            if blocked:
+                return await JSONResponse({"detail":"Límite de solicitudes de Bounty"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
         if scope["path"].startswith(("/beta/web3/", "/v1/")):
             with self.lock:
                 now = time.monotonic()
