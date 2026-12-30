@@ -169,3 +169,68 @@ class ProviderLimitRoutes(unittest.TestCase):
                 self.assertEqual(response.status_code,429)
                 self.assertEqual(response.headers["Retry-After"],"3600")
                 self.assertEqual(response.json()["detail"]["code"],"etherscan_rate_limited")
+
+class RestV2Tests(unittest.IsolatedAsyncioTestCase):
+    async def test_exact_chain_and_read_only_request(self):
+        from etherscan_mcp import v2_block_number, V2_URL
+        def reply(req):
+            self.assertEqual(req.method, "GET")
+            self.assertEqual(str(req.url.copy_with(query=None)), V2_URL)
+            self.assertEqual(dict(req.url.params), {
+                "chainid": "11155111", "module": "proxy",
+                "action": "eth_blockNumber", "apikey": "FAKEKEY123"})
+            return httpx.Response(200, json={"jsonrpc":"2.0","id":83,"result":"0x2a"})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            self.assertEqual(await v2_block_number(client, "FAKEKEY123"), 42)
+
+    async def test_missing_chain_error_is_not_success_and_no_secret(self):
+        from etherscan_mcp import v2_block_number
+        from fastapi import HTTPException
+        def reply(req):
+            return httpx.Response(200, json={"status":"0","message":"NOTOK",
+                "result":"Missing or unsupported chainid parameter FAKEKEY123"})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            with self.assertRaises(HTTPException) as cm:
+                await v2_block_number(client, "FAKEKEY123")
+        self.assertEqual(cm.exception.status_code, 503)
+        self.assertNotIn("FAKEKEY123", str(cm.exception.detail))
+
+    async def test_rate_limit_no_retry(self):
+        from etherscan_mcp import v2_block_number, ProviderLimit
+        calls = []
+        def reply(req):
+            calls.append(req)
+            return httpx.Response(429, headers={"Retry-After":"120"})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            with self.assertRaises(ProviderLimit) as cm:
+                await v2_block_number(client, "FAKEKEY123")
+        self.assertEqual(cm.exception.wait, 120)
+        self.assertEqual(len(calls), 1)
+
+
+class RestV2IntegrationTests(unittest.TestCase):
+    def test_disabled_and_auth_required(self):
+        import etherscan_mcp as e
+        client = TestClient(app)
+        path = "/beta/web3/etherscan/v2/status"
+        with patch.dict(os.environ, {"ETHERSCAN_V2_ENABLED":"false"}), \
+             patch.object(e, "v2_block_number", new_callable=AsyncMock) as upstream:
+            self.assertEqual(client.get(path).status_code, 401)
+            with patch.object(e, "authenticated"):
+                response = client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["state"], "disabled")
+                self.assertEqual(response.json()["chain_id"], 11155111)
+                self.assertFalse(response.json()["connected"])
+            upstream.assert_not_called()
+
+    def test_health_and_quantum_shield_local(self):
+        client = TestClient(app)
+        self.assertEqual(client.get("/health").json()["status"], "ok")
+        shield = client.get("/beta/shield")
+        self.assertEqual(shield.status_code, 200)
+        data = shield.json()
+        for field in ("valid", "tamper_rejected", "replay_rejected"):
+            self.assertTrue(data[field])
+        self.assertFalse(data["broadcast"])
+        self.assertFalse(data["real_funds"])
