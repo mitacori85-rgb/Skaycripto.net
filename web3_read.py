@@ -7,7 +7,8 @@ from typing import Annotated
 
 import httpx
 from eth_utils import keccak, to_checksum_address
-from fastapi import Header, HTTPException, Path, Query
+from fastapi import Header, HTTPException, Path, Query, Request, Response
+from fastapi.responses import JSONResponse
 
 from app import app, authenticated, CHAIN_ID, RPC_URL
 
@@ -198,3 +199,88 @@ async def v1_latest_block():
 @app.get("/v1/transactions/{tx_hash}", tags=["Sepolia pública"])
 async def v1_receipt(tx_hash: Annotated[str, Path(pattern=HASH)]):
     return await transaction(tx_hash)
+
+
+# Public JSON-RPC adapter. It shares Beta's /beta/web3/ rate gate, body cap,
+# upstream semaphore, timeout and chain validation. No arbitrary forwarding.
+_RPC_PATH = "/beta/web3/rpc"
+_RPC_HEADERS = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"}
+_RPC_ZERO_PARAMS = frozenset({"eth_chainId", "eth_blockNumber", "eth_gasPrice", "net_version"})
+_RPC_ADDR_PARAMS = frozenset({"eth_getBalance", "eth_getTransactionCount", "eth_getCode"})
+_RPC_BLOCK_TAG = re.compile(r"^(?:latest|pending|earliest|safe|finalized|0x(?:0|[1-9a-fA-F][0-9a-fA-F]{0,15}))$")
+
+
+def _rpc_params_ok(method, params):
+    if not isinstance(params, list):
+        return False
+    if method in _RPC_ZERO_PARAMS:
+        return not params
+    if method in _RPC_ADDR_PARAMS:
+        return (len(params) == 2 and isinstance(params[0], str)
+                and re.fullmatch(ADDRESS, params[0]) is not None
+                and isinstance(params[1], str) and _RPC_BLOCK_TAG.fullmatch(params[1]) is not None)
+    if method == "eth_getTransactionReceipt":
+        return len(params) == 1 and isinstance(params[0], str) and re.fullmatch(HASH, params[0]) is not None
+    if method == "eth_getBlockByNumber":
+        return (len(params) == 2 and isinstance(params[0], str)
+                and _RPC_BLOCK_TAG.fullmatch(params[0]) is not None and params[1] is False)
+    return False
+
+
+def _rpc_reply(request_id, *, result=None, error=None, status=200):
+    body = {"jsonrpc": "2.0", "id": request_id}
+    if error is None:
+        body["result"] = result
+    else:
+        body["error"] = {"code": error[0], "message": error[1]}
+    return JSONResponse(body, status_code=status, headers=_RPC_HEADERS)
+
+
+@app.options(_RPC_PATH, include_in_schema=False)
+def rpc_preflight():
+    return Response(status_code=204, headers={
+        **_RPC_HEADERS, "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600",
+    })
+
+
+@app.post(_RPC_PATH, tags=["Sepolia JSON-RPC"])
+async def public_json_rpc(request: Request):
+    """Single-request, read-only JSON-RPC 2.0. No signing or broadcasting."""
+    request_id = None
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        return _rpc_reply(None, error=(-32600, "JSON content type required"), status=415)
+    try:
+        body = await request.json()
+    except (ValueError, UnicodeError, RecursionError):
+        return _rpc_reply(None, error=(-32700, "Parse error"))
+    if not isinstance(body, dict):
+        return _rpc_reply(None, error=(-32600, "Single JSON-RPC request required"))
+    supplied_id = body.get("id")
+    if type(supplied_id) is int and -(2**53-1) <= supplied_id <= 2**53-1:
+        request_id = supplied_id
+    elif isinstance(supplied_id, str) and 0 < len(supplied_id) <= 128:
+        request_id = supplied_id
+    method = body.get("method")
+    if (request_id is None or body.get("jsonrpc") != "2.0" or not isinstance(method, str)
+            or len(method) > 64 or set(body) - {"jsonrpc", "id", "method", "params"}):
+        return _rpc_reply(None, error=(-32600, "Invalid request"))
+    allowed = _RPC_ZERO_PARAMS | _RPC_ADDR_PARAMS | {"eth_getTransactionReceipt", "eth_getBlockByNumber"}
+    if method not in allowed:
+        return _rpc_reply(request_id, error=(-32601, "Method not available on read-only Sepolia RPC"))
+    params = body.get("params", [])
+    if not _rpc_params_ok(method, params):
+        return _rpc_reply(request_id, error=(-32602, "Invalid params"))
+    try:
+        # read() checks the live upstream chain on every request. net_version
+        # maps to a verified chain ID rather than relying on provider support.
+        if method in {"eth_chainId", "net_version"}:
+            chain = quantity(await read("eth_chainId", []))
+            if chain != CHAIN_ID:
+                raise upstream_error()
+            result = hex(chain) if method == "eth_chainId" else str(chain)
+        else:
+            result = await read(method, params)
+        return _rpc_reply(request_id, result=result)
+    except HTTPException:
+        return _rpc_reply(request_id, error=(-32000, "Sepolia upstream unavailable"))

@@ -140,5 +140,44 @@ class Web3Tests(unittest.TestCase):
             self.assertEqual(self.client.post("/auth/verify",json=p,headers={"Origin":"https://api.skaycripto.net"}).status_code,200)
             self.auth("https://skaycripto-api-staging.up.railway.app")
 
+    def test_json_rpc_read_only(self):
+        with patch.object(web3,"read",new_callable=AsyncMock,side_effect=["0xaa36a7","0xaa36a7","0x2a","0x10"]) as read:
+            for method, params, expected in (
+                ("eth_chainId", [], "0xaa36a7"),
+                ("net_version", [], "11155111"),
+                ("eth_blockNumber", [], "0x2a"),
+                ("eth_getBalance", [ADDRESS,"latest"], "0x10"),
+            ):
+                r=self.client.post("/beta/web3/rpc",json={"jsonrpc":"2.0","id":"wallet-1","method":method,"params":params})
+                self.assertEqual(r.status_code,200)
+                self.assertEqual(r.json(),{"jsonrpc":"2.0","id":"wallet-1","result":expected})
+            self.assertEqual(read.await_count,4)
+    def test_json_rpc_rejects_writes_and_invalid_params(self):
+        with patch.object(web3,"read",new_callable=AsyncMock) as read:
+            for method,params,code in (
+                ("eth_sendRawTransaction",["0x01"],-32601),
+                ("eth_sendTransaction",[], -32601),
+                ("personal_sign",[], -32601),
+                ("eth_call",[], -32601),
+                ("eth_getBalance",["invalid","latest"],-32602),
+                ("eth_getBlockByNumber",["latest",True],-32602),
+            ):
+                r=self.client.post("/beta/web3/rpc",json={"jsonrpc":"2.0","id":1,"method":method,"params":params})
+                self.assertEqual(r.json()["error"]["code"],code)
+            self.assertEqual(self.client.post("/beta/web3/rpc",json=[]).json()["error"]["code"],-32600)
+            self.assertEqual(self.client.post("/beta/web3/rpc",json={"jsonrpc":"2.0","id":True,"method":"eth_chainId"}).json()["error"]["code"],-32600)
+            read.assert_not_awaited()
+    def test_json_rpc_wrong_chain_and_upstream_failure(self):
+        body={"jsonrpc":"2.0","id":1,"method":"eth_chainId"}
+        for failure in ("0x1", HTTPException(502,"private upstream URL must not leak")):
+            with patch.object(web3,"read",new_callable=AsyncMock,side_effect=[failure]):
+                r=self.client.post("/beta/web3/rpc",json=body)
+                self.assertEqual(r.json()["error"]["code"],-32000)
+                self.assertNotIn("private upstream",r.text)
+    def test_json_rpc_cors(self):
+        r=self.client.options("/beta/web3/rpc",headers={"Origin":"https://example.org","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"content-type"})
+        self.assertEqual(r.status_code,204)
+        self.assertEqual(r.headers["access-control-allow-origin"],"*")
+
 if __name__=="__main__":
     unittest.main()
