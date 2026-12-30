@@ -17,6 +17,7 @@ from service_auth import service_router, token_active
 from workers_ai import router as workers_ai_router
 from claude_gateway import router as claude_router
 from sochain_read import router as sochain_router
+from x402_sim import router as x402_router
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
@@ -27,6 +28,7 @@ app.include_router(personal_router)
 app.include_router(workers_ai_router)
 app.include_router(claude_router)
 app.include_router(sochain_router)
+app.include_router(x402_router)
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
@@ -39,6 +41,8 @@ class Guard:
         self.count = 0
         self.read_start = time.monotonic()
         self.read_count = 0
+        self.x402_start = time.monotonic()
+        self.x402_count = 0
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
@@ -51,6 +55,15 @@ class Guard:
                 blocked = self.count > 120
             if blocked:
                 return await JSONResponse({"detail":"Intenta nuevamente en un minuto"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
+        if scope["path"].startswith("/beta/x402/") and scope["method"] == "POST":
+            with self.lock:
+                now = time.monotonic()
+                if now - self.x402_start >= 60:
+                    self.x402_start, self.x402_count = now, 0
+                self.x402_count += 1
+                blocked = self.x402_count > 60
+            if blocked:
+                return await JSONResponse({"detail":"Límite de simulaciones de prueba"},429,headers={"Cache-Control":"no-store","Retry-After":"60"})(scope,receive,send)
         if scope["path"].startswith(("/beta/web3/", "/v1/")):
             with self.lock:
                 now = time.monotonic()
@@ -235,3 +248,4 @@ async def service_bearer_startup_check():
     except Exception:
         raise RuntimeError("Service Bearer startup check failed") from None
     print("SKAY_BEARER PASS: correct credential accepted; missing/invalid rejected; writes and SIWE denied; collections simulated; expiration enforced", flush=True)
+
