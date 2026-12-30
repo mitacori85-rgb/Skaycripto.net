@@ -11,6 +11,7 @@ COMPONENTS = {
     "sepolia": ["web3_read.py", "test_web3_read.py"],
     "metamask_siwe": ["app.py", "api/public/tokens.js", "test_auth.py"],
     "service_bearer": ["service_auth.py", "test_service_auth.py"],
+    "skayscan": ["service_auth.py", "etherscan_mcp.py", "docs/skayscan-network.md"],
     "quantum_shield_experimental": ["api/shield.py", "token-tools/pq/test_credential.py"],
     "etherscan": ["etherscan_mcp.py", "test_etherscan_mcp.py"],
     "sochain": ["sochain_read.py", "test_sochain.py"],
@@ -30,6 +31,9 @@ def snapshot():
     return {
         "scope": "local-file-presence-only",
         "configured_chain_id": 11155111,
+        "network_profile": {"name": "SkayScan", "environment": "staging",
+                            "underlying_network": "Ethereum Sepolia", "read_only": True,
+                            "independent_chain": False, "broadcast_enabled": False},
         "live_connectivity_verified": False,
         "network_calls": False,
         "components": {
