@@ -17,6 +17,7 @@ from service_auth import service_router, token_active
 from workers_ai import router as workers_ai_router
 from claude_gateway import router as claude_router
 from sochain_read import router as sochain_router
+from sochain_webhook import router as sochain_webhook_router
 from api.shield import DemoAccount, DemoSigner, Transfer, Authorization, Rejected
 
 ROOT = Path(__file__).parent
@@ -27,6 +28,7 @@ app.include_router(personal_router)
 app.include_router(workers_ai_router)
 app.include_router(claude_router)
 app.include_router(sochain_router)
+app.include_router(sochain_webhook_router)
 app.router.routes[:] = [r for r in app.router.routes if getattr(r, "endpoint", None) not in (root, sepolia_status)]
 
 # Process-wide bounded gates for the single-worker staging deployment.
