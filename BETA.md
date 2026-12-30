@@ -122,3 +122,14 @@ MCP y REST V2 son conectores distintos. MCP ya fuerza `chainid="11155111"` en la
 Ruta `GET /beta/web3/etherscan/v2/status`: sesión SIWE requerida, deshabilitada por defecto (`ETHERSCAN_V2_ENABLED=false`), sin llamadas al proveedor mientras esté deshabilitada. Solo habilitar con una clave que tenga acceso gratuito confirmado a Sepolia y al endpoint, sin comprar créditos. Las consultas están limitadas por el mismo presupuesto local de MCP, no hay reintentos automáticos, los HTTP 429 respetan la pausa y las respuestas no contienen la clave ni el texto upstream. No hay fallback a un plan pagado. El RPC de Sepolia y Quantum Shield experimental siguen independientes.
 
 Pruebas sin red ni fondos: `python -m unittest -v test_etherscan_mcp` y `python -m unittest -v test_web3_read`. Ambas son obligatorias en Dockerfile.beta junto con las suites existentes. Las pruebas REST usan httpx.MockTransport; la firma híbrida es local y no representa protección de MetaMask en cadena.
+
+### SkayScan API personalizada (staging)
+
+Prefijo privado `/v1/skayscan`, exclusivamente GET con el Bearer de servicio existente (`SKAYCRIPTO_API_TOKEN`, expiración `SKAYCRIPTO_API_TOKEN_EXPIRES_AT`). No se rota la credencial existente ni se reenvía a terceros. Los límites globales y el presupuesto/cooldown de Etherscan V2 continúan aplicándose.
+
+- `/status`: configuración y marca sin llamadas externas ni secretos.
+- `/network`: estado del RPC Sepolia, con verificación de cadena.
+- `/block/latest`: consulta Etherscan V2, fija exclusivamente Sepolia; devuelve estado deshabilitado sin llamar al proveedor hasta configurar la clave y habilitar el modo.
+- `/shield`: demostración criptográfica experimental fuera de cadena, sin fondos ni emisión de transacciones.
+
+La clave Etherscan debe ser creada por el titular en su portal oficial, agregada a Railway de forma privada como `ETHERSCAN_API_KEY`, y su plan gratuito confirmado antes de establecer `ETHERSCAN_V2_ENABLED=true`. No representa una nueva clave oficial de Etherscan ni una red independiente. La prueba local del router utiliza una credencial efímera y proveedores simulados; la suite existente de Docker incluye estas regresiones.
