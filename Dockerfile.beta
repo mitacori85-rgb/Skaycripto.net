@@ -2,9 +2,9 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt cryptography==50.0.0 && useradd --create-home appuser
-COPY service_auth.py app.py beta.py beta_personal.py workers_ai.py claude_gateway.py web3_read.py etherscan_mcp.py beta.html beta.css beta.js ./
-COPY test_service_auth.py ./
-RUN python -m unittest -v test_service_auth
+COPY service_auth.py app.py beta.py beta_personal.py workers_ai.py claude_gateway.py web3_read.py etherscan_mcp.py sochain_read.py beta.html beta.css beta.js ./
+COPY test_service_auth.py test_sochain.py ./
+RUN python -m unittest -v test_service_auth test_sochain
 COPY api/shield.py api/shield.py
 COPY api/public/tokens.html api/public/tokens.js api/public/sky-artifact.json api/public/genesis-artifact.json api/public/genesis.svg api/public/
 USER appuser
