@@ -23,14 +23,19 @@ class Prompt(BaseModel):
     prompt: str = Field(min_length=1, max_length=1000)
 
 
+def mock_mode():
+    return os.getenv("AI_MOCK_MODE", "true").lower() != "false"
+
+
 def enabled():
-    return os.getenv("SKAY_CLAUDE_ENABLED", "false").lower() == "true"
+    return not mock_mode() and os.getenv("SKAY_CLAUDE_ENABLED", "false").lower() == "true"
 
 
 def configured():
     account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
     gateway = os.getenv("CLOUDFLARE_AI_GATEWAY_ID", GATEWAY)
-    return bool(re.fullmatch(r"[0-9a-f]{32}", account) and gateway == GATEWAY
+    alias = os.getenv("AI_GATEWAY_ID", GATEWAY)
+    return bool(re.fullmatch(r"[0-9a-f]{32}", account) and gateway == GATEWAY and alias == GATEWAY
                 and os.getenv("CLOUDFLARE_AI_GATEWAY_TOKEN")
                 and os.getenv("ANTHROPIC_API_KEY"))
 
@@ -39,10 +44,7 @@ def authorize(key):
     admin = os.getenv("SKAY_AI_ADMIN_KEY", "")
     if len(admin) < 32 or not key or not hmac.compare_digest(key.encode(), admin.encode()):
         raise HTTPException(401, "Credencial administrativa requerida")
-    if not configured():
-        raise HTTPException(503, "Claude no configurado")
-    if not enabled():
-        raise HTTPException(503, "Inferencia Claude desactivada")
+
 
 
 @router.get("/status")
@@ -50,10 +52,12 @@ def status():
     return {"provider": "anthropic-via-cloudflare-ai-gateway",
             "model": MODEL, "gateway": GATEWAY, "configured": configured(),
             "inference_enabled": enabled(), "connected": None,
-            "automatic_calls": False, "mode": "experimental"}
+            "automatic_calls": False, "mock_mode": mock_mode(), "mode": "experimental"}
 
 
 async def request_claude(prompt):
+    if not enabled() or not configured():
+        raise HTTPException(503, "Acceso externo desactivado o no configurado")
     account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
     url = f"https://gateway.ai.cloudflare.com/v1/{account}/{GATEWAY}/anthropic/v1/messages"
     headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"],
@@ -99,6 +103,13 @@ async def request_claude(prompt):
 async def chat(data: Prompt, x_skay_ai_key: str | None = Header(default=None)):
     global _calls
     authorize(x_skay_ai_key)
+    if mock_mode():
+        return {"mode": "mock", "model": MODEL, "response": "Respuesta simulada local; sin inferencia.",
+                "simulated": True, "verified": False, "transactions": False}
+    if not configured():
+        raise HTTPException(503, "Claude no configurado")
+    if not enabled():
+        raise HTTPException(503, "Inferencia Claude desactivada")
     with _lock:
         if _calls >= MAX_CALLS:
             raise HTTPException(429, "Cupo de pruebas Claude agotado")
