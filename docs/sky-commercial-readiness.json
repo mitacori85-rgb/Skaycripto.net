@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "status": "planning_only",
+  "token": {
+    "name": "Skaycripto",
+    "symbol": "SKY",
+    "standard": "ERC-20",
+    "decimals": 18,
+    "proposed_fixed_supply": "1000000",
+    "audit_required": true
+  },
+  "networks": {
+    "test": {
+      "name": "Sepolia",
+      "chain_id": 11155111
+    },
+    "production_candidate": {
+      "name": "Base",
+      "chain_id": 8453,
+      "enabled": false
+    }
+  },
+  "treasury": {
+    "type": "multisig",
+    "threshold": 2,
+    "owners_required": 3,
+    "address": null,
+    "enabled": false
+  },
+  "market": {
+    "pair": "SKY/USDC",
+    "enabled": false,
+    "verified_token_addresses_required": true
+  },
+  "capital": {
+    "currency": "MXN",
+    "proposed_budget": 10000,
+    "liquidity": 5000,
+    "security": 2500,
+    "infrastructure": 1000,
+    "reserve": 1500,
+    "committed": 0
+  },
+  "compliance": {
+    "jurisdiction": "Mexico",
+    "legal_review": "pending",
+    "tax_review": "pending",
+    "aml_review": "pending",
+    "public_fundraising_enabled": false
+  },
+  "gates": {
+    "contract_review": false,
+    "independent_audit": false,
+    "testnet_execution": false,
+    "treasury_verified": false,
+    "legal_review": false,
+    "explicit_production_authorization": false
+  },
+  "controls": {
+    "mainnet_deployment": false,
+    "real_funds": false,
+    "transfer_execution": false,
+    "paid_services": false,
+    "quantum_shield": "experimental"
+  }
+}
