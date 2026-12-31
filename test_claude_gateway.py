@@ -12,7 +12,7 @@ class ClaudeGatewayTests(unittest.TestCase):
         self.env = patch.dict(os.environ, {"CLOUDFLARE_ACCOUNT_ID":"1"*32,
             "CLOUDFLARE_AI_GATEWAY_ID":"skaycripto-ai-gateway-beta",
             "CLOUDFLARE_AI_GATEWAY_TOKEN":"fake-gateway-token", "ANTHROPIC_API_KEY":"fake-provider-key",
-            "SKAY_AI_ADMIN_KEY":"a"*32, "SKAY_CLAUDE_ENABLED":"false"}, clear=True)
+            "AI_MOCK_MODE":"false", "SKAY_AI_ADMIN_KEY":"a"*32, "SKAY_CLAUDE_ENABLED":"false"}, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
         self.counter = patch.object(claude, "_calls", 0)
@@ -59,6 +59,22 @@ class ClaudeGatewayTests(unittest.TestCase):
         self.enable()
         r = self.client.post("/ai/claude/chat", json=self.body)
         self.assertEqual(r.status_code,401)
+        self.assertEqual(self.requests, [])
+
+    def test_mock_default_without_provider_credentials(self):
+        del os.environ["AI_MOCK_MODE"]
+        del os.environ["ANTHROPIC_API_KEY"]
+        self.enable()
+        r = self.ask()
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["simulated"])
+        self.assertFalse(self.client.get("/ai/claude/status").json()["inference_enabled"])
+        self.assertEqual(self.requests, [])
+
+    def test_gateway_alias_conflict(self):
+        self.enable()
+        os.environ["AI_GATEWAY_ID"] = "wrong"
+        self.assertEqual(self.ask().status_code, 503)
         self.assertEqual(self.requests, [])
 
     def test_missing_provider_key(self):
