@@ -3,11 +3,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt cryptography==50.0.0 && useradd --create-home appuser
 COPY service_auth.py app.py beta.py beta_personal.py workers_ai.py claude_gateway.py web3_read.py etherscan_mcp.py sochain_read.py x402_sim.py bounty.py beta.html beta.css beta.js ./
-COPY test_service_auth.py test_sochain.py test_x402_sim.py test_bounty.py test_etherscan_mcp.py test_web3_read.py ./
+COPY test_workers_ai.py test_claude_gateway.py test_service_auth.py test_sochain.py test_x402_sim.py test_bounty.py test_etherscan_mcp.py test_web3_read.py ./
 COPY api/shield.py api/shield.py
 RUN python -m unittest -v test_service_auth test_sochain test_x402_sim test_bounty \
     && python -m unittest -v test_etherscan_mcp \
-    && python -m unittest -v test_web3_read
+    && python -m unittest -v test_web3_read test_workers_ai test_claude_gateway
 COPY api/public/tokens.html api/public/tokens.js api/public/sky-artifact.json api/public/genesis-artifact.json api/public/genesis.svg api/public/
 USER appuser
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
