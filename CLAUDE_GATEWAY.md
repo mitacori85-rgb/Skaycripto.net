@@ -12,6 +12,8 @@ Never put secrets, personal data or real security incident details into prompts.
 - CLOUDFLARE_AI_GATEWAY_TOKEN: private scoped AI Gateway token
 - ANTHROPIC_API_KEY: private provider key (explicit BYOK)
 - SKAY_AI_ADMIN_KEY: independent random admin secret, minimum 32 characters
+- AI_GATEWAY_ID: alias opcional; debe coincidir con CLOUDFLARE_AI_GATEWAY_ID.
+- AI_MOCK_MODE: true por defecto; bloquea todo acceso externo y devuelve fixture local en chat autenticado.
 - SKAY_CLAUDE_ENABLED: false (default); do not enable without separate cost approval
 - SKAY_AI_ENABLED: false independently controls Workers AI
 
@@ -42,7 +44,5 @@ Full regression and live health checks remain necessary before release.
 
 ## Staging deployment
 
-Review the PR and pin Railway staging to the reviewed commit. The existing
-Railway pending changes require approval. Do not apply them or run inference
-without authorization. Keep both inference flags false. Verify /health,
+Review the PR and pin Railway staging to the reviewed commit. Do not change the active Railway source or run inference without authorization. Keep both inference flags false. Verify /health,
 /sepolia/status, /beta/shield, /ai/status, and /ai/claude/status after deployment.
